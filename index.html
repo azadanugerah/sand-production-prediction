@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sand Production Prediction &amp; Monitoring</title>
+<meta name="claude:search" content="A web-based 3D sand production prediction, simulation and learning program for oil and gas wells. Engineers build depth-based critical drawdown pressure (CDP) logs from petrophysical logs, compute CDP envelopes with Mogi-Coulomb, Mohr-Coulomb or thick-wall-cylinder criteria, optimise well paths, run nodal analysis, monitor applied drawdown against CDP, forecast depletion and sanding risk, and learn the mechanics through animated explainers. Laid out as a tabbed engineering workbench and field dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#151412,#ece8e2);--mute:light-dark(#5e5952,#a7a097);--line:light-dark(#d6d1c9,#38332e);--acc:#c8371e;--ok:light-dark(#2f7d4f,#5fb07f);--warn:light-dark(#b7791f,#e0a54a);--bad:light-dark(#c8371e,#ec6a4f);--blue:light-dark(#2a6f97,#6aaed6);--safe:light-dark(#3f9a62,#3d8a5a);--sand:light-dark(#d9452b,#b8432d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;font-weight:700}h2{font-size:24px}h3{font-size:17px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<style>
+header{background:#151412;color:#f3efe9}
+header .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;padding-top:26px;padding-bottom:18px}
+header h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05}
+header p{margin:8px 0 0;color:#c9c2b8;max-width:66ch}
+.wsel{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.wsel label{color:#c9c2b8;font-size:14px}
+.wsel select{background:#2a2622;color:#f3efe9;border:1px solid #4a443d;border-radius:8px;height:44px;padding:0 12px;min-width:170px}
+.pill{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:99px;font-weight:600;font-size:14px;color:#fff;background:#555}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;padding:0 20px;max-width:1240px;margin:0 auto}
+.tabs a[href="#learn"]{color:#f2c230}
+.tabs a{flex:none;color:#c9c2b8;text-decoration:none;padding:12px 12px;border-bottom:3px solid transparent;font-weight:500;min-height:44px}
+.tabs a[aria-current]{color:#fff;border-color:var(--acc)}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Sand Production Prediction &amp; Monitoring</h1>
+      <p>3D critical-drawdown simulation from logs to forecast: Mogi–Coulomb, Mohr–Coulomb and thick-wall-cylinder criteria, well-path optimisation, nodal analysis and drawdown surveillance — with animated explainers.</p>
+    </div>
+    <div class="wsel"><label for="well">Well</label><select id="well"></select><span id="pill" class="pill">–</span></div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <a href="#dashboard">Dashboard</a><a href="#learn">Learn</a><a href="#inputs">Well inputs</a><a href="#cdplog">CDP log</a><a href="#envelope">CDP envelope</a><a href="#wellpath">Well path</a><a href="#nodal">Nodal</a><a href="#monitoring">Monitoring</a><a href="#prediction">Prediction</a><a href="#validation">Validation &amp; sources</a><a href="#report">Report</a>
+  </nav>
+</header>
+
+<style>
+main.wrap{padding-top:24px;padding-bottom:60px}
+section[data-tab]{display:none}section[data-tab].on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:minmax(0,2.2fr) minmax(0,1fr)}
+.g2e{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:900px){.g2,.g2e{grid-template-columns:minmax(0,1fr)}}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.kp div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kp b{display:block;font-size:28px;line-height:1.1;font-weight:700}
+.kp span{font-size:13px;color:var(--mute)}
+.kp em{font-style:normal;font-size:13px;color:var(--mute);margin-left:4px}
+.hd{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;margin-bottom:10px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.gr{stroke:var(--line);stroke-width:1}
+.tk{fill:var(--mute);font-size:12px}
+.at{fill:var(--mute);font-size:13px}
+.lb{font-size:12.5px;font-weight:600;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--panel);font-size:13px;padding:8px 10px;border-radius:8px;display:none;z-index:5;white-space:nowrap;line-height:1.45}
+.xh{stroke:var(--mute);stroke-dasharray:3 3;display:none}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:600}
+#caseT th,#caseT td{padding:8px 5px;font-size:14px}
+.verdict{border-left:6px solid var(--acc);padding:4px 0 4px 14px;margin-bottom:14px}
+.verdict b{font-size:22px;display:block}
+.btn{height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.fld{display:grid;gap:4px}
+.fld label{font-size:13px;color:var(--mute)}
+.fld input,.fld select{height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--panel);width:100%}
+input[type=range]{height:44px;accent-color:var(--acc)}
+textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--panel);font:14px/1.4 ui-monospace,monospace}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.bar{height:10px;border-radius:5px;background:var(--line);position:relative;overflow:hidden;min-width:80px}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:5px}
+.sample{display:inline-block;font-size:12px;color:var(--mute);border:1px dashed var(--line);border-radius:6px;padding:2px 8px}
+canvas{display:block;width:100%}
+</style>
+<main class="wrap">
+
+<!-- DASHBOARD -->
+<section data-tab="dashboard">
+  <div class="hd"><h2>Field dashboard</h2><span class="sample">Sample wells, logs and history — replace with your own data</span></div>
+  <div class="kp" id="dkp"></div>
+  <div class="grid g2e">
+    <div class="card"><h3 style="margin-bottom:12px">Applied drawdown vs CDP by well</h3><div id="dBars1"></div></div>
+    <div class="card"><h3 style="margin-bottom:12px">Rate vs maximum sand-free rate</h3><div id="dBars2"></div></div>
+  </div>
+  <div class="card scroll" style="margin-top:16px"><table class="stack" id="ovt"></table></div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn pri" id="bNew">New well</button>
+    <button class="btn" id="bDup">Duplicate selected</button>
+    <button class="btn" id="bDel">Delete selected</button>
+    <button class="btn" id="bReset">Reload sample wells</button>
+  </div>
+  <p class="note" id="saveNote">Wells are kept in this browser. Use export below to move them to another machine or colleague.</p>
+  <details class="card" style="margin-top:16px">
+    <summary>Import / export well database (JSON)</summary>
+    <textarea id="dbTxt" spellcheck="false"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="bExp">Fill box with current database</button>
+      <button class="btn" id="bCopyDb">Copy box</button>
+      <button class="btn pri" id="bImp">Load from box</button>
+      <input type="file" id="dbFile" accept=".json,application/json">
+    </div>
+    <p class="note" id="dbMsg"></p>
+  </details>
+</section>
+
+<!-- INPUTS -->
+<section data-tab="inputs">
+  <div class="hd"><h2>Well inputs</h2><span class="note">Field units: psi, ft, bbl/d. Every view recalculates on change.</span></div>
+  <div class="grid g2e" id="form"></div>
+</section>
+
+<!-- CDP LOG -->
+<section data-tab="cdplog">
+  <div class="hd"><h2>Depth-based CDP log</h2><span class="note" id="logNote"></span></div>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px">
+    <div class="fld"><label for="lPor">Porosity from</label><select id="lPor"><option value="nd">Neutron–density average</option><option value="d">Density</option><option value="n">Neutron</option><option value="s">Sonic (Wyllie)</option></select></div>
+    <div class="fld"><label for="lUcs">UCS correlation</label><select id="lUcs"><option value="vernik">Vernik et al. 1993 (porosity)</option><option value="mcnally">McNally 1987 (sonic)</option><option value="phi11">Chang et al. Eq. 11 (porosity)</option><option value="gulf">Gulf Coast (sonic, weak sands)</option></select></div>
+    <div class="fld"><label for="lCal">UCS calibration ×</label><input id="lCal" type="number" step="0.05" value="1"></div>
+    <div class="fld"><label for="lVsh">Sand cut-off Vsh</label><input id="lVsh" type="number" step="0.05" value="0.5"></div>
+    <div class="fld"><label for="lRma">Matrix density (g/cc)</label><input id="lRma" type="number" step="0.01" value="2.65"></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><div class="chart"><svg id="cLog"></svg><div class="tip"></div></div><p class="note">Click a depth to inspect it. Red bands: sand intervals where the applied drawdown exceeds the CDP for the selected criterion.</p></div>
+    <div class="card"><div id="logSel"></div><div id="logSum" style="margin-top:14px"></div></div>
+  </div>
+  <details class="card" style="margin-top:16px">
+    <summary>Paste log data (CSV)</summary>
+    <p class="note">Columns: <code>depth,gr,rhob,nphi,dt</code> — depth in ft TVD, GR in API, RHOB g/cc, NPHI v/v, DT µs/ft. Blank cells allowed.</p>
+    <textarea id="logTxt" spellcheck="false"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="bLogLoad">Load logs for this well</button><button class="btn" id="bLogFill">Fill box with current logs</button><button class="btn" id="bLogRes">Copy CDP log CSV</button></div>
+    <p class="note" id="logMsg"></p>
+  </details>
+</section>
+
+<!-- ENVELOPE -->
+<section data-tab="envelope">
+  <div class="kp" id="kp"></div>
+  <div class="grid g2">
+    <div class="card">
+      <div class="hd"><h3>Critical drawdown pressure envelope</h3><span class="note" id="envCase"></span></div>
+      <div class="chart"><svg id="cEnv"></svg><div class="tip"></div></div>
+      <p class="note">Green: sand-free window between reservoir pressure and critical BHFP. Red: sand-prone. Dots trace the measured history.</p>
+    </div>
+    <div class="card">
+      <div id="verd"></div>
+      <div class="scroll"><table id="caseT"></table></div>
+      <div class="scroll" style="margin-top:12px"><table id="critT"></table></div>
+      <p class="note">CDP analysis applies to wells without active sand control.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="hd"><h3>CDP over depletion</h3><span class="note">Applied drawdown history against CDP for each strength case</span></div>
+    <div class="chart"><svg id="cDep"></svg><div class="tip"></div></div>
+  </div>
+</section>
+
+<!-- WELL PATH -->
+<section data-tab="wellpath">
+  <div class="hd"><h2>Well-path optimisation</h2><span class="note">Critical wellbore pressure across trajectories — lower is better</span></div>
+  <div class="row" style="margin-bottom:12px">
+    <div class="fld" style="width:260px"><label for="wpSrc">Stress state</label><select id="wpSrc"><option value="well">Selected well (current Pr)</option><option value="NF">SPE-226505 Table 1 — normal fault</option><option value="SS">SPE-226505 Table 1 — strike-slip</option><option value="RF">SPE-226505 Table 1 — reverse fault</option></select></div>
+    <div class="fld" style="width:200px"><label for="wpCrit">Criterion</label><select id="wpCrit"><option value="mogi">Mogi–Coulomb</option><option value="mohr">Mohr–Coulomb</option></select></div>
+  </div>
+  <div class="grid g2e">
+    <div class="card"><h3>Critical wellbore pressure vs inclination</h3><div class="chart"><svg id="cWp"></svg><div class="tip"></div></div><p class="note">Azimuth α measured from σH, as in SPE-226505-MS Figs 3–5.</p></div>
+    <div class="card"><h3>Sanding-risk map</h3><canvas id="cMap" height="420"></canvas><div id="wpOut"></div></div>
+  </div>
+</section>
+
+<!-- NODAL -->
+<section data-tab="nodal">
+  <div class="grid g2">
+    <div class="card">
+      <div class="hd"><h3>Nodal analysis with sand limit</h3><span class="note" id="nodCase"></span></div>
+      <div class="chart"><svg id="cNod"></svg><div class="tip"></div></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">
+        <div class="fld"><label for="sTHP">Tubing head pressure: <b id="vTHP"></b> psi</label><input type="range" id="sTHP" min="0" max="1500" step="5"></div>
+        <div class="fld"><label for="sGF">Flowing gradient: <b id="vGF"></b> psi/ft</label><input type="range" id="sGF" min="0.08" max="0.45" step="0.005"></div>
+        <div class="fld"><label for="sPR">Reservoir pressure: <b id="vPR"></b> psi</label><input type="range" id="sPR" min="100" max="5000" step="5"></div>
+      </div>
+    </div>
+    <div class="card"><h3 style="margin-bottom:10px">Operating point</h3><table id="nodT"></table>
+      <p class="note">Max sand-free rate is the IPR rate at the critical BHFP. Choke back to at least the listed THP to stay inside the sand-free window.</p></div>
+  </div>
+</section>
+
+<!-- MONITORING -->
+<section data-tab="monitoring">
+  <div class="kp" id="mkp"></div>
+  <div class="card">
+    <div class="hd"><h3>Applied drawdown vs CDP</h3><span class="note">Shaded periods: drawdown above design-case CDP</span></div>
+    <div class="chart"><svg id="cMon"></svg><div class="tip"></div></div>
+  </div>
+  <div class="grid g2e" style="margin-top:16px">
+    <div class="card"><h3>Productivity index trend</h3><div class="chart"><svg id="cPI"></svg><div class="tip"></div></div></div>
+    <div class="card"><h3>Applied drawdown trend</h3><div class="chart"><svg id="cDD"></svg><div class="tip"></div></div></div>
+  </div>
+  <details class="card" style="margin-top:16px">
+    <summary>Paste monitoring data (CSV)</summary>
+    <p class="note">Columns: <code>date,pr,pwf,rate,wc,sand</code> — date YYYY-MM-DD, psi, bbl/d, water cut %, sand pptb. A blank pwf is back-calculated from rate with the IPR.</p>
+    <textarea id="csvTxt" spellcheck="false"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn pri" id="bCsvRep">Replace history</button><button class="btn" id="bCsvApp">Append</button><button class="btn" id="bCsvFill">Fill box with current history</button><button class="btn" id="bCsvRes">Copy results CSV</button>
+    </div>
+    <p class="note" id="csvMsg"></p>
+  </details>
+  <div class="card scroll" style="margin-top:16px;max-height:460px"><table id="monT"></table></div>
+</section>
+
+<!-- PREDICTION -->
+<section data-tab="prediction">
+  <div class="grid g2e">
+    <div class="card">
+      <div class="hd"><h3>Machine-learning sanding risk</h3><span class="note">Logistic regression on surveillance history</span></div>
+      <div class="row" style="margin-bottom:10px">
+        <div class="fld" style="width:180px"><label for="thr">Sand event threshold (pptb)</label><input id="thr" type="number" value="20" min="0" step="1"></div>
+        <div class="fld" style="width:200px"><label for="mlScope">Training data</label><select id="mlScope"><option value="well">This well</option><option value="field">All wells in database</option></select></div>
+      </div>
+      <div class="chart"><svg id="cML"></svg><div class="tip"></div></div>
+      <div id="mlOut"></div>
+    </div>
+    <div class="card">
+      <div class="hd"><h3>Depletion forecast</h3><span class="note" id="fcNote"></span></div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:10px">
+        <div class="fld"><label for="fMode">Operating plan</label><select id="fMode"><option value="pwf">Hold current FBHP</option><option value="dd">Hold current drawdown</option><option value="rate">Hold current rate</option><option value="sf">Follow max sand-free rate</option></select></div>
+        <div class="fld"><label for="fDecM">Decline model</label><select id="fDecM"><option value="lin">Linear (psi/yr)</option><option value="exp">Exponential (fit history)</option></select></div>
+        <div class="fld"><label for="fYrs">Horizon (years)</label><input id="fYrs" type="number" value="8" min="1" max="30"></div>
+        <div class="fld"><label for="fDec">Linear decline (psi/yr)</label><input id="fDec" type="number" step="1"></div>
+        <div class="fld"><label for="fWc">Water-cut rise (%/yr)</label><input id="fWc" type="number" value="3" step="0.5"></div>
+      </div>
+      <div class="chart"><svg id="cFc"></svg><div class="tip"></div></div>
+      <div id="fcEv"></div>
+    </div>
+  </div>
+  <div class="card scroll" style="margin-top:16px"><table class="stack" id="fcT"></table></div>
+</section>
+
+<!-- LEARN -->
+<style>
+.lgrid{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.lgrid{grid-template-columns:minmax(0,1fr)}}
+#lNav{padding:8px;display:grid;gap:4px}
+@media(min-width:901px){#lNav{position:sticky;top:12px}}
+#lNav button{display:grid;grid-template-columns:28px minmax(0,1fr) 16px;gap:2px 8px;text-align:left;border:0;background:none;border-radius:8px;padding:8px;cursor:pointer;min-height:44px;align-items:start;color:var(--ink)}
+#lNav button span{grid-column:1;grid-row:1/3}#lNav button b{grid-column:2;grid-row:1;font-size:15px;line-height:1.3}#lNav button i{grid-column:3;grid-row:1}#lNav button small{grid-column:2;grid-row:2}
+#lNav button[aria-current=true]{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+#lNav button span{width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:13px;font-weight:700}
+#lNav button[aria-current=true] span{background:var(--acc);color:#fff}
+#lNav small{color:var(--mute);font-size:12px;line-height:1.3}
+#lNav i{font-style:normal;color:var(--ok);font-weight:700}
+#lBody{line-height:1.65}
+#lBody h3{font-size:26px;margin-bottom:4px}
+#lBody h4{font-size:18px;margin:22px 0 6px}
+#lBody p,#lBody li{max-width:76ch}
+#lBody .eq{overflow-x:auto;padding:4px 0}
+#lBody .key{background:color-mix(in srgb,var(--acc) 7%,var(--panel));border-left:4px solid var(--acc);padding:10px 14px;border-radius:6px;margin:14px 0}
+#lBody .wid{border:1px solid var(--line);border-radius:10px;padding:14px;margin:16px 0}
+#lBody .wid h5{margin:0 0 10px;font-size:15px}
+.quiz{border-top:1px solid var(--line);margin-top:24px;padding-top:12px}
+.quiz fieldset{border:0;padding:0;margin:0 0 16px}
+.quiz legend{font-weight:600;margin-bottom:6px}
+.quiz label{display:flex;gap:8px;align-items:center;min-height:40px;cursor:pointer}
+.quiz input{width:20px;height:20px;accent-color:var(--acc)}
+.quiz .fb{font-size:14px;margin:4px 0 0 28px}
+.lfoot{display:flex;justify-content:space-between;gap:10px;margin-top:20px;flex-wrap:wrap}
+.steps{display:flex;gap:8px;flex-wrap:wrap}
+.steps button{flex:1 1 140px;text-align:left;min-height:64px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 12px;cursor:pointer}
+.steps button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+.steps small{display:block;color:var(--mute);font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.cards div{border:1px solid var(--line);border-radius:10px;padding:12px}
+.cards b{display:block;margin-bottom:4px}
+.ihero{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:center;background:var(--bg);border-radius:12px;padding:16px}
+@media(max-width:520px){.ihero{grid-template-columns:minmax(0,1fr)}}
+.outc{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.outc div{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px}
+.outc b{flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center}
+.cmap{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+.part{flex:1 1 180px;border:1px solid var(--line);border-top:6px solid var(--pc);border-radius:10px;padding:10px;display:grid;gap:6px;align-content:start}
+.ph{font-size:14px;color:var(--mute)}.ph b{color:var(--pc)}
+.part button{display:flex;gap:8px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px;min-height:44px;cursor:pointer;font-size:14px;color:var(--ink)}
+.part button span{flex:none;width:24px;height:24px;border-radius:50%;background:var(--pc);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+.part button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--pc)}
+.part button i{font-style:normal;color:var(--ok);margin-left:auto}
+.flow{flex:0 0 22px;align-self:center;height:6px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--acc) 0 6px,transparent 6px 12px);background-size:24px 6px;animation:flw 1s linear infinite}
+@keyframes flw{to{background-position:24px 0}}
+@media(max-width:760px){.flow{display:none}}
+.mapd{margin:14px 0;background:var(--bg);border-radius:12px;padding:14px}
+.pill{margin-right:6px}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.outs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.outs div{background:var(--bg);border-radius:8px;padding:10px}
+.outs b{display:block;font-size:22px}
+.outs span{font-size:12px;color:var(--mute)}
+</style>
+<section data-tab="learn">
+  <div class="hd"><h2>Learning module — theory behind the simulator</h2><span class="note" id="lProg"></span></div>
+  <div class="lgrid">
+    <nav id="lNav" class="card" aria-label="Chapters"></nav>
+    <article id="lBody" class="card"></article>
+  </div>
+</section>
+
+<template data-ch data-title="Start here" data-sub="Objective, outline and overview">
+<h3>Start here — objective, outline and overview</h3>
+<p class="note">Chapter 0 · About this module</p>
+<div data-w="intro"></div>
+<div class="key">Every chapter pairs the theory with an <b>equation player</b>: the equation, a live picture of what it does, sliders you can drag, and an animation that sweeps the key variable so you can see why the equation matters.</div>
+</template>
+
+<template data-ch data-title="Why sand production matters" data-sub="Problem, cost and the decision">
+<h3>Why sand production matters</h3>
+<p class="note">Chapter 1 · Background</p>
+<p>Sand production is the unwanted flow of formation grains into the wellbore with the produced fluids. It happens when the rock next to the wellbore or perforation fails and the loosened grains are carried away by the flow. It is most common in shallow, weakly cemented or unconsolidated sandstones, and it often starts late in field life, once the reservoir has depleted or water has broken through.</p>
+<h4>What it costs</h4>
+<ul>
+<li><b>Equipment damage:</b> erosion of chokes, wellheads, flowlines and valves; in high-rate gas wells a sand-laden stream can cut through steel quickly.</li>
+<li><b>Plugging:</b> sand fills the tubing and rathole, separators and storage tanks, reducing capacity.</li>
+<li><b>Downtime and workovers:</b> unplanned shut-ins, cleanouts, sand disposal and, in severe cases, casing or liner collapse from cavity growth.</li>
+<li><b>Lost production:</b> wells are choked back or shut in to control sand.</li>
+</ul>
+<h4>The decision engineers face</h4>
+<p>Installing sand control (screens, gravel packs, frac-packs, consolidation) on every well is safe but expensive and reduces productivity. Leaving it out risks all the costs above. Sand prediction gives a quantitative basis for the choice by answering three questions:</p>
+<ol><li><b>Will</b> this interval fail under planned production?</li><li><b>When</b> — at what reservoir pressure, and therefore what date — does it become unavoidable?</li><li><b>How hard</b> can we produce until then — the maximum sand-free drawdown and rate?</li></ol>
+<div class="wid" data-w="sandPath"></div>
+<div class="key">This simulator answers those questions with the critical drawdown pressure (CDP): the largest pressure difference between reservoir and wellbore that the rock can carry without failing. Producing below the CDP is a sand-management strategy; once the CDP falls to zero, sand control is needed.</div>
+<p class="note">Sources: MISE Energy SPE workshop deck (2023); Nazri et al., SPE-226505-MS (2025); Rahmati et al. 2013.</p>
+</template>
+
+<template data-ch data-title="How sand is produced" data-sub="Failure, detachment, transport">
+<h3>How sand is produced</h3>
+<p class="note">Chapter 2 · Mechanisms</p>
+<p>Sand production is a three-stage process. Prediction of the <b>onset</b> — the subject of this simulator — concerns the first stage.</p>
+<h4>1. Rock failure</h4>
+<p><b>Shear (compressive) failure</b> is the dominant mechanism in consolidated and weakly consolidated sandstones. Removing rock to drill the hole concentrates stress at the wall; lowering the wellbore pressure to produce raises that concentration further. When the shear stress on some plane exceeds the rock's shear strength, a band of rock around the hole or perforation fails.</p>
+<p><b>Tensile failure</b> happens when the fluid pressure gradient pulling grains toward the cavity exceeds the rock's tensile strength. It matters most in very weak or unconsolidated sands and in high-rate gas wells, where flow is fast near the perforation tip.</p>
+<h4>2. Detachment and erosion</h4>
+<p>Failed rock does not necessarily flow. Grains detach when fluid drag overcomes the remaining cohesion. Water breakthrough often triggers sanding because it dissolves capillary bonds and can weaken cement.</p>
+<h4>3. Transport</h4>
+<p>Detached grains reach surface only if the flow can lift them; otherwise they settle in the rathole or tubing.</p>
+<h4>What pushes a well toward sanding</h4>
+<ul><li>Higher drawdown (more rate, lower flowing pressure)</li><li>Reservoir depletion (higher effective stress on the rock)</li><li>Water breakthrough and rising water cut</li><li>Cyclic loading from shut-ins and restarts</li><li>Weak, high-porosity, poorly cemented rock</li></ul>
+<div class="wid" data-w="stages"></div>
+<div class="key">The simulator models stage 1 — mechanical shear failure, with an optional tensile check. It predicts <i>when</i> failure starts, not how much sand follows. Sand rate requires erosion and transport models.</div>
+<p class="note">Sources: Rahmati et al. 2013; Weingarten &amp; Perkins 1995; Nazri et al. 2025 (assumption: sanding governed by mechanical shear failure).</p>
+</template>
+
+<template data-ch data-title="Stress and effective stress" data-sub="Biot coefficient, poroelastic η">
+<h3>Stress and effective stress</h3>
+<p class="note">Chapter 3 · Rock mechanics basics</p>
+<p>Rock underground carries the weight of the overburden and tectonic loads. Part of that load is carried by the grain framework and part by the pore fluid. Failure is controlled by what the grains carry — the <b>effective stress</b>:</p>
+<div class="eq">$$\sigma' = \sigma - \alpha\,p$$</div>
+<p>where \(\sigma\) is total stress, \(p\) is pore pressure and \(\alpha\) is the Biot coefficient, \(\alpha = 1 - C_r/C_b\) (grain over bulk compressibility). For soft sandstones \(\alpha\) is close to 1; stiffer rocks have lower values (0.8 is used in SPE-226505).</p>
+<h4>Why depletion matters</h4>
+<p>As the reservoir is produced, pore pressure falls and effective stress rises. Horizontal total stresses fall too, but by less than the pore pressure. In linear poroelasticity with no lateral strain, the change is</p>
+<div class="eq">$$\Delta\sigma_h = \eta\,\Delta p,\qquad \eta = \alpha\,\frac{1-2\nu}{1-\nu}$$</div>
+<p>where \(\nu\) is Poisson's ratio. The same \(\eta\) appears in the wellbore-wall stresses, where flowing pore pressure differs from the far-field pressure. Field measurements often give different stress paths from this ideal, so \(\eta\) should be checked against stress tests when they exist (Hettema et al. 2000).</p>
+<div class="wid" data-w="effA"></div>
+<div class="wid" data-w="etaA"></div>
+<div class="wid" data-w="eff"></div>
+<div class="key">Lower Poisson's ratio or higher Biot coefficient → larger \(\eta\) → horizontal stresses drop faster with depletion.</div>
+<p class="note">Sources: Nazri et al. 2025; Al-Shaaibi et al. 2013; Hettema et al. 2000.</p>
+</template>
+
+<template data-ch data-title="In-situ stresses" data-sub="σv, σH, σh and stress regimes">
+<h3>In-situ stresses and stress regimes</h3>
+<p class="note">Chapter 4 · The stress model</p>
+<p>Three principal stresses act on the reservoir: the vertical stress \(\sigma_v\) and two horizontal stresses, the maximum \(\sigma_H\) and minimum \(\sigma_h\).</p>
+<ul>
+<li><b>\(\sigma_v\)</b> — weight of the overburden, from integrating the density log: \(\sigma_v = \int_0^z \rho(z)\,g\,dz\), typically near 1 psi/ft.</li>
+<li><b>\(\sigma_h\)</b> — from leak-off tests (LOT), extended leak-off tests (XLOT) or mini-frac closure pressure.</li>
+<li><b>\(\sigma_H\)</b> — not measured directly; bounded with the stress polygon (Moos &amp; Zoback) and wellbore breakout or tensile-fracture observations.</li>
+<li><b>Orientation</b> — breakouts on image or caliper logs form in the \(\sigma_h\) direction, so \(\sigma_H\) lies at 90° to them.</li>
+</ul>
+<h4>Anderson stress regimes</h4>
+<table><thead><tr><th>Regime</th><th>Order</th><th>Typical stable direction for sanding (SPE-226505)</th></tr></thead><tbody>
+<tr><td>Normal fault (NF)</td><td>σv &gt; σH &gt; σh</td><td>Vertical or low-angle toward σh</td></tr>
+<tr><td>Strike-slip (SS)</td><td>σH &gt; σv &gt; σh</td><td>Horizontal along σH</td></tr>
+<tr><td>Reverse fault (RF)</td><td>σH &gt; σh &gt; σv</td><td>High angle along σH</td></tr></tbody></table>
+<div class="wid" data-w="regA"></div>
+<p class="note">Sources: Nazri et al. 2025; Eaton 1969 (σh from Poisson's ratio when no tests exist).</p>
+</template>
+
+<template data-ch data-title="Stresses around the wellbore" data-sub="Kirsch solution, 3D rotation">
+<h3>Stresses around the wellbore</h3>
+<p class="note">Chapter 5 · Where failure starts</p>
+<p>Drilling removes rock that was carrying load, so the stress flows around the hole and concentrates at its wall. For a vertical well the classic Kirsch solution gives the tangential (hoop) stress at the wall:</p>
+<div class="eq">$$\sigma_\theta = \sigma_H + \sigma_h - 2(\sigma_H-\sigma_h)\cos 2\theta - p_w$$</div>
+<p>It peaks at \(\theta = 90^\circ\) from \(\sigma_H\), where \(\sigma_\theta = 3\sigma_H - \sigma_h - p_w\), while the radial stress equals the wellbore pressure, \(\sigma_r = p_w\). <b>Lowering \(p_w\) raises \(\sigma_\theta\) and lowers \(\sigma_r\)</b> — the difference between them is what drives shear failure.</p>
+<h4>Deviated wells (3D)</h4>
+<p>For any inclination \(i\) and azimuth \(\alpha\) (measured from \(\sigma_H\)), the far-field stresses are first rotated into borehole coordinates:</p>
+<div class="eq">$$\begin{aligned}\sigma_{xx}&=(\sigma_H\cos^2\alpha+\sigma_h\sin^2\alpha)\cos^2 i+\sigma_v\sin^2 i\\ \sigma_{yy}&=\sigma_H\sin^2\alpha+\sigma_h\cos^2\alpha\\ \sigma_{zz}&=(\sigma_H\cos^2\alpha+\sigma_h\sin^2\alpha)\sin^2 i+\sigma_v\cos^2 i\\ \tau_{xy}&=\tfrac12(\sigma_h-\sigma_H)\sin 2\alpha\cos i\end{aligned}$$</div>
+<p>The wall stresses then follow, including the poroelastic term for flow from the formation:</p>
+<div class="eq">$$\begin{aligned}\sigma_\theta&=\sigma_{xx}+\sigma_{yy}-2(\sigma_{xx}-\sigma_{yy})\cos2\theta-4\tau_{xy}\sin2\theta-p_w+\eta(p_w-p_f)\\ \sigma_z&=\sigma_{zz}-\nu[2(\sigma_{xx}-\sigma_{yy})\cos2\theta+4\tau_{xy}\sin2\theta]+\eta(p_w-p_f)\\ \tau_{\theta z}&=2(\tau_{yz}\cos\theta-\tau_{xz}\sin\theta)\end{aligned}$$</div>
+<p>The principal stresses at each point of the wall are \(\sigma_r=p_w\) and \(\tfrac12(\sigma_\theta+\sigma_z)\pm\tfrac12\sqrt{(\sigma_\theta-\sigma_z)^2+4\tau_{\theta z}^2}\). The simulator scans every angle \(\theta\) around the wall and checks each point against the failure criterion.</p>
+<div class="wid" data-w="kirA"></div>
+<div class="wid" data-w="rotA"></div>
+<div class="wid" data-w="kirsch"></div>
+<div class="wid" data-w="animA"></div>
+<p class="note">Sources: Al-Shaaibi et al. 2013; Nazri et al. 2025.</p>
+</template>
+
+<template data-ch data-title="Rock strength" data-sub="UCS, cohesion, friction angle, TWC, logs">
+<h3>Rock strength</h3>
+<p class="note">Chapter 6 · What the rock can carry</p>
+<h4>Laboratory measures</h4>
+<ul>
+<li><b>UCS</b> — unconfined compressive strength from a uniaxial test.</li>
+<li><b>Cohesion \(c\) and friction angle \(\varphi\)</b> — from triaxial tests at several confining pressures; linked to UCS by \(\;\mathrm{UCS} = \dfrac{2c\cos\varphi}{1-\sin\varphi}\).</li>
+<li><b>TWC</b> — thick-wall-cylinder collapse strength: a hollow core (outer/inner diameter 3) loaded until the hole collapses. Its geometry resembles a perforation, so it is widely used in sanding work.</li>
+</ul>
+<h4>Strength from logs</h4>
+<p>Core is sparse, so strength is estimated continuously from logs and calibrated to core. The simulator's CDP log uses:</p>
+<div class="eq">$$\varphi_{\text{friction}} = 57.8 - 105\,\phi \quad(\text{deg; Weingarten \& Perkins 1995})$$</div>
+<table><thead><tr><th>UCS correlation (sandstone)</th><th>Equation (UCS in MPa)</th><th>Notes</th></tr></thead><tbody>
+<tr><td>Vernik et al. 1993</td><td>\(254(1-2.7\phi)^2\)</td><td>Clean consolidated sands, \(\phi&lt;0.3\); can overestimate</td></tr>
+<tr><td>McNally 1987</td><td>\(1200\,e^{-0.036\,\Delta t}\)</td><td>Sonic \(\Delta t\) in µs/ft</td></tr>
+<tr><td>Gulf Coast</td><td>\(1.4138\times10^{7}\,\Delta t^{-3}\)</td><td>Weak, unconsolidated sands</td></tr>
+<tr><td>Chang et al. Eq. 11</td><td>\(277\,e^{-10\phi}\)</td><td>Weak high-porosity sands</td></tr></tbody></table>
+<p>Chang, Zoback &amp; Khaksar (2006) found large scatter for all of them, so <b>local calibration to core is essential</b>. TWC is often estimated as about 1.4 × UCS when no TWC tests exist.</p>
+<div class="wid" data-w="mohrU"></div>
+<div class="wid" data-w="porA"></div>
+<div class="wid" data-w="strength"></div>
+<p class="note">Sources: Chang et al. 2006; Khaksar et al. 2009; Weingarten &amp; Perkins 1995; Rahman et al. 2010; Nazri et al. 2025.</p>
+</template>
+
+<template data-ch data-title="Failure criteria" data-sub="Mohr–Coulomb, Mogi–Coulomb, TWC, tensile">
+<h3>Failure criteria</h3>
+<p class="note">Chapter 7 · When does the rock fail?</p>
+<p>A failure criterion compares the stress state at the wall with the rock's strength. The simulator offers four.</p>
+<h4>Mohr–Coulomb (3D wall stresses)</h4>
+<div class="eq">$$\tau_{\max}=\frac{\sigma_1-\sigma_3}{2}\;\ge\; c\cos\varphi+\sin\varphi\left(\frac{\sigma_1+\sigma_3}{2}-p_w\right)$$</div>
+<p>Uses only the largest and smallest principal stresses, ignoring \(\sigma_2\). Widely used and <b>conservative</b> — it predicts failure at smaller drawdowns.</p>
+<h4>Mogi–Coulomb (3D wall stresses, default)</h4>
+<div class="eq">$$\tau_{oct}=\tfrac13\sqrt{(\sigma_1-\sigma_2)^2+(\sigma_2-\sigma_3)^2+(\sigma_3-\sigma_1)^2}\;\ge\; a+b\left(\frac{\sigma_1+\sigma_3}{2}-p_w\right)$$</div>
+<div class="eq">$$a=\tfrac{2\sqrt2}{3}\,c\cos\varphi,\qquad b=\tfrac{2\sqrt2}{3}\sin\varphi$$</div>
+<p>Includes the intermediate stress, which strengthens rock under true-triaxial loading. Gives more realistic, less conservative CDPs, especially for deviated wells (Al-Ajmi; Al-Shaaibi et al. 2013; SPE-226505).</p>
+<h4>Willson thick-wall-cylinder model</h4>
+<div class="eq">$$\mathrm{CBHP}=\frac{3\sigma_1-\sigma_3-U-A\,P_r}{2-A},\qquad U=b_f\cdot1.55\cdot\mathrm{TWC},\quad A=\eta$$</div>
+<p>\(\sigma_1,\sigma_3\) are the far-field stresses normal to the cavity. The factor 1.55 scales the lab sample to the field; \(b_f\approx2\) for cased and perforated wells.</p>
+<h4>Tensile check at the perforation tip (Weingarten &amp; Perkins)</h4>
+<div class="eq">$$\mathrm{CDP}_{\text{liquid}}=\frac{4c\cos\varphi}{1-\sin\varphi}$$</div>
+<p>For gas, density changes with pressure and the limit is lower at low reservoir pressure. Usually only governs in very weak sands or high-rate gas wells.</p>
+<div class="wid" data-w="race"></div>
+<div class="wid" data-w="willA"></div>
+<div class="wid" data-w="tensA"></div>
+<div class="wid" data-w="crit"></div>
+<p class="note">Sources: Al-Shaaibi et al. 2013; Nazri et al. 2025; Willson et al. 2002 via Rahmati et al. 2013; Weingarten &amp; Perkins 1995.</p>
+</template>
+
+<template data-ch data-title="CDP, CRP and the envelope" data-sub="Depletion and sand-control timing">
+<h3>CDP, CRP and the sand-free envelope</h3>
+<p class="note">Chapter 8 · From a criterion to an operating limit</p>
+<h4>Definitions</h4>
+<ul>
+<li><b>CBHFP</b> — critical bottomhole flowing pressure: the highest \(p_w\) at which the wall fails.</li>
+<li><b>CDP</b> — critical drawdown pressure: \(\mathrm{CDP}=P_r-\mathrm{CBHFP}\). Applied drawdown above it starts sanding.</li>
+<li><b>CRP</b> — critical reservoir pressure: the \(P_r\) at which CDP reaches zero; from then on any production risks sand.</li>
+</ul>
+<h4>Building the envelope</h4>
+<p>For each reservoir pressure from initial down to abandonment, the simulator depletes the horizontal stresses, solves for CBHFP and plots it against \(P_r\). The area between the \(P_{wf}=P_r\) line and the CBHFP curve is the sand-free window (green); below it is sand-prone (red). Strength uncertainty is shown with P10/P50/P90 UCS cases.</p>
+<h4>Timing sand control</h4>
+<p>Fitting a pressure-decline curve to reservoir pressures and reading when it crosses the CRP gives the date beyond which sand control is unavoidable (SPE-226505 Fig. 11). The CRP is very sensitive to the stress path — calibrate it before relying on the date.</p>
+<div class="wid" data-w="animB"></div>
+<p class="note">Sources: MISE workshop deck (2023); Nazri et al. 2025.</p>
+</template>
+
+<template data-ch data-title="Well path and completion" data-sub="Trajectory, open hole vs sand control">
+<h3>Well path and completion design</h3>
+<p class="note">Chapter 9 · Designing around the stresses</p>
+<p>Because wall stresses depend on how the well crosses the stress field, trajectory can raise or lower the CDP — sometimes more than a change in rock strength.</p>
+<ul>
+<li><b>Normal fault:</b> vertical wells or wells deviated toward \(\sigma_h\) at low angle tend to give the lowest critical pressure; high angles are worse.</li>
+<li><b>Strike-slip:</b> horizontal wells along \(\sigma_H\) are favoured.</li>
+<li><b>Reverse fault:</b> high-angle wells along \(\sigma_H\) are favoured.</li>
+</ul>
+<div class="wid" data-w="pathA"></div>
+<p>The Well path tab maps CDP over all inclinations and azimuths for the current well, or reproduces the three regimes of SPE-226505 Table 1.</p>
+<h4>Completion</h4>
+<p>The 3D Mogi/Mohr model is derived for open hole and used as an approximation for cased and perforated wells. Perforation tunnels are small cavities whose orientation matters; oriented perforating can reduce risk. The Willson TWC approach was developed for perforations.</p>
+<h4>Sand-control options when CDP is too low</h4>
+<ul><li>Stand-alone or expandable screens</li><li>Cased-hole or open-hole gravel pack</li><li>Frac-pack</li><li>Chemical consolidation</li><li>Sand management: rate limits, sand monitoring and surface handling</li></ul>
+<p class="note">Sources: Nazri et al. 2025.</p>
+</template>
+
+<template data-ch data-title="Nodal analysis and the sand limit" data-sub="IPR, VLP, maximum sand-free rate">
+<h3>Nodal analysis and the sand limit</h3>
+<p class="note">Chapter 10 · Turning CDP into a rate</p>
+<h4>Inflow (IPR)</h4>
+<p>Above bubble point inflow is linear with productivity index \(J\): \(q=J(P_r-P_{wf})\). Below bubble point Vogel's relation applies:</p>
+<div class="eq">$$\frac{q}{q_{\max}}=1-0.2\frac{P_{wf}}{P_r}-0.8\left(\frac{P_{wf}}{P_r}\right)^2$$</div>
+<p>The simulator joins the two (composite IPR) and fits \(J\) to the well test.</p>
+<h4>Outflow (VLP)</h4>
+<p>Flowing bottomhole pressure needed to lift the fluid: \(P_{wf}=\mathrm{THP}+\bar{g}\,\mathrm{TVD}+\Delta p_{\text{friction}}\). This is a simplified single-phase model; use full multiphase models for design.</p>
+<h4>The sand limit</h4>
+<p>The operating point is where IPR and VLP meet. The CBHFP is a horizontal line on the same plot: any operating point below it is sand-prone. The <b>maximum sand-free rate</b> is the IPR rate at \(P_{wf}=\mathrm{CBHFP}\), and the minimum tubing head pressure (choke setting) that keeps the well above that line follows from the VLP.</p>
+<div class="wid" data-w="vogA"></div>
+<div class="wid" data-w="animC"></div>
+<p class="note">Sources: Vogel 1968; MISE workshop deck (2023).</p>
+</template>
+
+<template data-ch data-title="Monitoring and prediction" data-sub="Surveillance, sand counts, ML">
+<h3>Sand monitoring and prediction</h3>
+<p class="note">Chapter 11 · Closing the loop with field data</p>
+<h4>Measuring sand</h4>
+<ul><li><b>Acoustic sand detectors</b> on flowlines — continuous, non-intrusive.</li><li><b>Erosion (ER) probes</b> — metal loss rate.</li><li><b>Sampling and sand traps</b> — sand count in pounds per thousand barrels (pptb).</li><li><b>Fibre optics</b> (DAS) — emerging downhole option.</li></ul>
+<h4>Surveillance against CDP</h4>
+<p>Plotting applied drawdown and CDP over time (Monitoring tab) shows when a well crossed into the sand-prone zone, and whether sand counts followed. Repeated exceedances with no sand suggest the model is conservative; sand below CDP suggests weaker rock, water weakening or a wrong stress path.</p>
+<h4>Machine learning</h4>
+<p>The Prediction tab trains a logistic regression on the history, using DD/CDP ratio, water cut and rate to estimate the probability of a sand event. The drawdown ratio at 50% probability is a field-calibrated check on the geomechanical CDP. Results on such small datasets are indicative: validate on new tests before acting.</p>
+<h4>Forecasting</h4>
+<p>Combining a pressure-decline forecast with the envelope gives the year-by-year CDP, maximum sand-free rate and the date the CRP is reached.</p>
+<div class="wid" data-w="logA"></div>
+<div class="wid" data-w="decA"></div>
+<p class="note">Sources: MISE workshop deck (2023); Asfha et al. 2024.</p>
+</template>
+
+<template data-ch data-title="How this simulator works" data-sub="Workflow, assumptions, limits">
+<h3>How this simulator works</h3>
+<p class="note">Chapter 12 · Putting it together</p>
+<div class="wid" data-w="workflow"></div>
+<h4>Assumptions</h4>
+<ul><li>Linear poroelastic, homogeneous, isotropic rock; failure governed by brittle shear (with optional tensile check).</li><li>Anisotropic horizontal stresses; vertical stress constant during depletion unless set otherwise.</li><li>Onset of sanding only — no sand volume or rate.</li><li>Simplified single-phase VLP.</li></ul>
+<h4>Limits and good practice</h4>
+<ul><li>Log strength correlations scatter widely: calibrate UCS, friction angle and TWC to core.</li><li>The stress path controls CRP timing: check it against stress measurements or observed sanding.</li><li>Compare results across criteria and P10/P50/P90 before deciding.</li><li>See the Validation tab for how the engine compares with published cases.</li></ul>
+<div class="wid" data-w="glossary"></div>
+</template>
+
+<!-- VALIDATION -->
+<section data-tab="validation">
+  <div class="hd"><h2>Validation against published results</h2><span class="note">Computed live by this program's engine</span></div>
+  <div class="card scroll"><table class="stack" id="valT"></table></div>
+  <div class="card" style="margin-top:16px" id="valTxt"></div>
+  <div class="card" style="margin-top:16px"><h3 style="margin-bottom:10px">Methods and sources</h3><div id="refs"></div></div>
+</section>
+
+<!-- REPORT -->
+<section data-tab="report">
+  <div class="hd"><h2>Sand production evaluation summary</h2><button class="btn pri" id="bRep">Copy report</button></div>
+  <div class="card" id="rep" style="max-width:900px"></div>
+</section>
+
+</main>
+
+<script>
+/* ===== Engine: 3D wall stresses + failure criteria (Al-Shaaibi et al. 2013; SPE-226505-MS), Willson TWC, Weingarten-Perkins tensile, nodal ===== */
+const D2R=Math.PI/180;
+function far(p){const a=p.a*D2R,i=p.i*D2R,ca=Math.cos(a),sa=Math.sin(a),ci=Math.cos(i),si=Math.sin(i),hx=p.sH*ca*ca+p.sh*sa*sa;
+  return{xx:hx*ci*ci+p.sv*si*si,yy:p.sH*sa*sa+p.sh*ca*ca,zz:hx*si*si+p.sv*ci*ci,xy:0.5*(p.sh-p.sH)*Math.sin(2*a)*ci,yz:0.5*(p.sh-p.sH)*Math.sin(2*a)*si,xz:0.5*(hx-p.sv)*Math.sin(2*i)}}
+function wall(F,p,pw,th){const c2=Math.cos(2*th),s2=Math.sin(2*th),d=F.xx-F.yy,e=p.eta*(pw-p.pf);
+  const st=F.xx+F.yy-2*d*c2-4*F.xy*s2-pw+e,sz=F.zz-p.nu*(2*d*c2+4*F.xy*s2)+e,tz=2*(F.yz*Math.cos(th)-F.xz*Math.sin(th));
+  const m=(st+sz)/2,r=Math.hypot((st-sz)/2,tz);return[m+r,m-r,pw].sort((x,y)=>y-x)}
+function strength(q,p,pw){const[s1,s2,s3]=q,f=p.phi*D2R;
+  if(p.crit==='mohr')return{app:(s1-s3)/2,res:p.c*Math.cos(f)+Math.sin(f)*((s1+s3)/2-pw)};
+  const k=2*Math.SQRT2/3;return{app:Math.sqrt((s1-s2)**2+(s2-s3)**2+(s3-s1)**2)/3,res:k*p.c*Math.cos(f)+k*Math.sin(f)*((s1+s3)/2-pw)}}
+function fails(F,p,pw,N=48){for(let k=0;k<N;k++){const s=strength(wall(F,p,pw,Math.PI*k/N),p,pw);if(s.app>=s.res)return true}return false}
+function cbhp3d(p){const F=far(p),pf=p.pf;if(fails(F,p,pf))return pf;const S=30;let hi=pf,lo=null;
+  for(let k=1;k<=S;k++){const pw=pf*(1-k/S);if(fails(F,p,pw)){lo=pw;break}hi=pw}
+  if(lo==null)return 0;for(let k=0;k<24;k++){const m=(lo+hi)/2;fails(F,p,m)?lo=m:hi=m}return(lo+hi)/2}
+const coh=(u,f)=>u*(1-Math.sin(f*D2R))/(2*Math.cos(f*D2R));
+const CA=new WeakMap();function cget(w,k,fn){let m=CA.get(w);if(!m){m=new Map();CA.set(w,m)}if(m.has(k))return m.get(k);const v=fn();m.set(k,v);return v}
+const CRIT={mogi:'Mogi–Coulomb (3D)',mohr:'Mohr–Coulomb (3D)',willson:'Willson TWC (cavity)'};
+const E={
+  eta:w=>w.biot*(1-2*w.nu)/(1-w.nu),
+  k:w=>(w.sp===''||w.sp==null||!isFinite(+w.sp))?E.eta(w):+w.sp,
+  key:{P10:'u10',P50:'u50',P90:'u90'},
+  alpha:w=>w.az-w.azH,
+  stress(w,pr,tvd=w.tvd,pi=w.pi){const d=pi-pr,k=E.k(w);return{sH:w.gH*tvd-k*d,sh:w.gh*tvd-k*d,sv:w.gv*tvd-(w.svd==='Yes'?k*d:0)}},
+  twc(w,u){return w.twcM==='measured'&&+w.twc>0?+w.twc*(u/w.u50):w.twcM==='cuulong'?87.084*Math.pow(Math.max(u,1),0.543):1.4*u},
+  shear(w,pr,u,o={}){const tvd=o.tvd??w.tvd,pi=o.pi??w.pi,phi=o.phi??w.phi,crit=o.crit??w.crit,s=E.stress(w,pr,tvd,pi),a=o.a??E.alpha(w),i=o.i??w.inc;
+    if(crit==='willson'){const F=far({...s,a,i}),m=(F.xx+F.yy)/2,r=Math.hypot((F.xx-F.yy)/2,F.xy),A=E.eta(w),U=w.bf*1.55*E.twc(w,u);return(3*(m+r)-(m-r)-U-A*pr)/(2-A)}
+    return cbhp3d({...s,a,i,pf:pr,eta:E.eta(w),nu:w.nu,phi,c:coh(u,phi),crit})},
+  tensile(w,pr,u,phi=w.phi){const f=phi*D2R,c=coh(u,phi),K=4*Math.sin(f)/(1-Math.sin(f));
+    if(w.fluid==='Gas'){const t=Math.tan(f)/c,y=pr*t,x=-K+Math.sqrt(K*K+y*y);return Math.max(0,pr-x/t)}
+    return 4*c*Math.cos(f)/(1-Math.sin(f))},
+  cb(w,pr,c){return cget(w,'cb'+c+(+pr).toFixed(1),()=>{const u=w[E.key[c]];let v=E.shear(w,pr,u);if(w.tens==='Yes')v=Math.max(v,pr-E.tensile(w,pr,u));return v})},
+  cbc(w,pr,c){return Math.max(0,E.cb(w,pr,c))},
+  cdp(w,pr,c){return Math.max(0,pr-E.cbc(w,pr,c))},
+  crp(w,c){return cget(w,'crp'+c,()=>{const f=p=>p-E.cb(w,p,c);if(f(w.pi)<=0.5)return w.pi;if(f(5)>0)return null;let a=5,b=w.pi;for(let k=0;k<26;k++){const m=(a+b)/2;f(m)>0?b=m:a=m}return(a+b)/2})},
+  ipr(w,J,pr,pwf){pwf=Math.max(0,Math.min(pwf,pr));const pb=Math.min(w.pb,pr);if(pwf>=pb)return J*(pr-pwf);const x=pwf/pb;return J*(pr-pb)+J*pb/1.8*(1-0.2*x-0.8*x*x)},
+  J(w){const v=E.ipr(w,1,w.pr,w.pt);return v>0?w.qt/v:0},
+  pwfAt(w,J,pr,q){if(q<=0)return pr;if(q>=E.ipr(w,J,pr,0))return 0;let a=0,b=pr;for(let k=0;k<50;k++){const m=(a+b)/2;E.ipr(w,J,pr,m)>q?a=m:b=m}return(a+b)/2},
+  fric(w,q){const D=w.tid*0.0254,Ar=Math.PI*D*D/4,v=Math.max(q,0)*1.84013e-6/Ar,rho=w.gf*2306,L=w.md*0.3048;return w.fd*L/D*rho*v*v/2/6894.76},
+  vlp(w,q){return w.thp+w.gf*w.tvd+E.fric(w,q)},
+  op(w,J,pr=w.pr){const g=q=>E.pwfAt(w,J,pr,q)-E.vlp(w,q);if(g(0)<=0)return null;let a=0,b=E.ipr(w,J,pr,0);for(let k=0;k<50;k++){const m=(a+b)/2;g(m)>0?a=m:b=m}const q=(a+b)/2;return{q,pwf:E.vlp(w,q)}},
+  state(w,pr=w.pr){const c=w.dc,J=E.J(w),op=E.op(w,J,pr),cb=E.cbc(w,pr,c),cdp=E.cdp(w,pr,c),dd=op?pr-op.pwf:null;
+    const qsf=cb<pr?E.ipr(w,J,pr,cb):0,thpMin=qsf>0?cb-w.gf*w.tvd-E.fric(w,qsf):null,crp=E.crp(w,c),ratio=dd!=null?(cdp>0?dd/cdp:Infinity):null;
+    let st,col;
+    if(w.sc==='Yes'){st='Sand control installed';col='var(--blue)'}
+    else if(cdp<=0){st='Sand prone (below CRP)';col='var(--bad)'}
+    else if(ratio==null){st='Not flowing';col='#777'}
+    else if(ratio>1){st='Sanding risk';col='var(--bad)'}
+    else if(ratio>0.8){st='Caution';col='var(--warn)'}
+    else{st='Sand-free';col='var(--ok)'}
+    return{c,J,op,cb,cdp,dd,qsf,thpMin,crp,ratio,st,col,aof:E.ipr(w,J,pr,0)}},
+  hist(w){const J=E.J(w);return(w.hist||[]).map(r=>{let pwf=r.pwf;if((pwf==null||pwf==='')&&r.q!=null&&r.pr!=null&&J>0)pwf=E.pwfAt(w,J,r.pr,r.q);
+    const o={...r,t:pd(r.d),pwf:pwf==null||pwf===''?null:+pwf};
+    if(o.pr!=null){const p=Math.round(o.pr);o.c10=E.cdp(w,p,'P10');o.c50=E.cdp(w,p,'P50');o.c90=E.cdp(w,p,'P90');o.cd=E.cdp(w,p,w.dc)}
+    o.dd=o.pr!=null&&o.pwf!=null?o.pr-o.pwf:null;o.pi=o.dd>0&&o.q!=null?o.q/o.dd:null;o.r=o.dd!=null&&o.cd!=null?(o.cd>0?Math.min(o.dd/o.cd,5):5):null;return o}).filter(o=>isFinite(o.t)).sort((a,b)=>a.t-b.t)}
+};
+/* log processing: porosity, friction angle (Weingarten & Perkins 1995), UCS correlations (Chang, Zoback & Khaksar 2006) */
+const LOG={
+  ucs:{vernik:(p)=>254*(1-2.7*p.phi)**2,mcnally:(p)=>p.dt>0?1200*Math.exp(-0.036*p.dt):null,phi11:(p)=>277*Math.exp(-10*p.phi),gulf:(p)=>p.dt>0?1.4138e7*p.dt**-3:null},
+  run(w,o){const L=(w.logs||[]).filter(r=>isFinite(r.depth)).sort((a,b)=>a.depth-b.depth);if(!L.length)return[];
+    const grs=L.map(r=>r.gr).filter(v=>v!=null),gmin=Math.min(...grs),gmax=Math.max(...grs);
+    return L.map(r=>{const pd_=r.rhob!=null?(o.rma-r.rhob)/(o.rma-1.0):null,pn=r.nphi,ps=r.dt!=null?(r.dt-55.5)/(189-55.5):null;
+      let phi=o.por==='d'?pd_:o.por==='n'?pn:o.por==='s'?ps:(pd_!=null&&pn!=null?(pd_+pn)/2:pd_??pn);
+      phi=phi==null?null:Math.max(0.01,Math.min(0.45,phi));const vsh=r.gr!=null&&gmax>gmin?(r.gr-gmin)/(gmax-gmin):0,sand=vsh<o.vsh;
+      const fa=phi==null?null:Math.max(15,Math.min(50,57.8-105*phi)),um=phi==null?null:LOG.ucs[o.ucs]({phi,dt:r.dt}),ucs=um==null?null:Math.max(50,um*145.038*o.cal);
+      const out={...r,phi,vsh,sand,fa,ucs,c:ucs&&fa?coh(ucs,fa):null};
+      if(ucs&&fa){const tv=r.depth,pi=w.pi/w.tvd*tv,pr=w.pr/w.tvd*tv;out.pr=pr;
+        out.cMogi=Math.max(0,pr-Math.max(0,E.shear(w,pr,ucs,{tvd:tv,pi,phi:fa,crit:'mogi'})));
+        out.cMohr=Math.max(0,pr-Math.max(0,E.shear(w,pr,ucs,{tvd:tv,pi,phi:fa,crit:'mohr'})))}
+      return out})}
+};
+function pd(s){const m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(s||'').trim());return m?Date.UTC(+m[1],+m[2]-1,+m[3]):NaN}
+function ymd(t){const d=new Date(t);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')}
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const ML={
+  feats(rows){const qs=rows.map(r=>r.q).filter(v=>v!=null);const qm=qs.length?qs.reduce((a,b)=>a+b,0)/qs.length:1;return{qm,X:rows.map(r=>[r.r,(r.wc??0)/100,(r.q??qm)/qm])}},
+  train(X,y,it=2500,lr=0.3,l2=0.01){const n=X.length,p=X[0].length,mu=[],sd=[];
+    for(let j=0;j<p;j++){const v=X.map(x=>x[j]);mu[j]=v.reduce((a,b)=>a+b,0)/n;sd[j]=Math.sqrt(v.reduce((a,b)=>a+(b-mu[j])**2,0)/n)||1}
+    const Z=X.map(x=>x.map((v,j)=>(v-mu[j])/sd[j]));let w=Array(p).fill(0),b=0;
+    for(let k=0;k<it;k++){const gw=Array(p).fill(0);let gb=0;for(let i=0;i<n;i++){const z=Z[i].reduce((a,v,j)=>a+v*w[j],b),e=1/(1+Math.exp(-z))-y[i];gb+=e;for(let j=0;j<p;j++)gw[j]+=e*Z[i][j]}
+      b-=lr*gb/n;for(let j=0;j<p;j++)w[j]-=lr*(gw[j]/n+l2*w[j])}
+    const pr=x=>1/(1+Math.exp(-(x.reduce((a,v,j)=>a+(v-mu[j])/sd[j]*w[j],b))));return{w,b,mu,sd,pr}},
+  auc(p,y){let s=0;for(let i=0;i<p.length;i++)for(let j=0;j<p.length;j++)if(y[i]&&!y[j]){s+=p[i]>p[j]?1:p[i]===p[j]?.5:0}const pos=y.filter(v=>v).length,neg=y.length-pos;return pos&&neg?s/(pos*neg):null}
+};
+if(typeof module!=='undefined')module.exports={E,ML,LOG,pd,ymd,rng,far,wall,strength,cbhp3d,coh};
+</script>
+
+<script>
+{
+/* ---------- Sample data ---------- */
+const BASE={name:'',field:'',sc:'No',comp:'Open hole',fluid:'Oil',tvd:3400,md:3400,inc:0,az:0,azH:0,pi:1428,pr:1250,pb:900,decl:30,gv:0.993,gH:0.734,gh:0.697,nu:0.22,biot:0.8,sp:'',svd:'No',crit:'mogi',u10:2400,u50:2700,u90:3000,phi:30,twcM:'ratio14',twc:'',bf:2,tens:'Yes',dc:'P50',qt:1500,pt:780,thp:150,gf:0.18,tid:2.992,fd:0.02,wc:40,hist:[],logs:[]};
+function genHist(w,seed,y0){const R=rng(seed),J=E.J(w),t0=Date.UTC(y0,0,15),t1=Date.UTC(2026,10,15),out=[];let t=t0;
+  while(t<=t1){const f=(t-t0)/(t1-t0),pr=w.pi-(w.pi-w.pr)*f+(R()-.5)*16,cdp=E.cdp(w,Math.round(pr),'P50');
+    let dd=Math.max(30,cdp*(0.5+0.6*R())*(f>0.5&&f<0.68?1.4:1));dd=Math.min(dd,pr*0.75);
+    const pwf=pr-dd,q=E.ipr(w,J,pr,pwf)*(0.92+0.16*R()),wc=Math.max(0,Math.min(92,w.wc*0.2+w.wc*1.1*f**1.4+(R()-.5)*6));
+    let sand=R()*6;if(cdp>0&&dd>cdp)sand=22+90*Math.min(1.5,dd/cdp-1)+R()*35;else if(wc>55&&dd>0.8*cdp)sand=20+R()*30;else if(R()<.08)sand=8+R()*14;
+    out.push({d:ymd(t),pr:Math.round(pr),pwf:Math.round(pwf),q:Math.round(q),wc:+wc.toFixed(1),sand:Math.round(sand)});t+=(30+R()*60)*864e5}
+  return out}
+function genLogs(seed,top,bot){const R=rng(seed),out=[];for(let d=top;d<=bot;d+=2){const s=Math.sin(d/9)+0.6*Math.sin(d/23+1)+0.3*(R()-.5),sand=s>-0.2;
+  const phi=sand?0.2+0.06*(0.5+0.5*Math.sin(d/5))+0.02*(R()-.5):0.07+0.02*R(),gr=sand?40+15*R():100+25*R();
+  out.push({depth:d,gr:+gr.toFixed(1),rhob:+(2.65-phi*1.65+0.02*(R()-.5)).toFixed(3),nphi:+(sand?phi+0.02:0.33+0.04*R()).toFixed(3),dt:+(sand?phi*189+(1-phi)*55.5+3*R():95+10*R()).toFixed(1)})}return out}
+function samples(){
+  const a={...BASE,name:'SB-A01',field:'Sample field A',tvd:3400,md:3400,pi:1428,pr:1250,decl:28,qt:1500,pt:780,wc:40};
+  const b={...BASE,name:'SB-B03',field:'Sample field A',tvd:2737,md:3700,inc:47,az:267,gv:0.958,gH:0.811,gh:0.744,pi:1232,pr:1120,pb:800,decl:22,nu:0.34,u10:2400,u50:2700,u90:3000,phi:29,qt:1600,pt:760,thp:110,gf:0.16,wc:30};
+  const c={...BASE,name:'SB-C07',field:'Sample field A',sc:'Yes',comp:'Cased & perforated',tvd:2766,md:3900,inc:47,az:267,gv:0.936,gH:0.828,gh:0.744,pi:1245,pr:1180,pb:800,nu:0.34,u10:1200,u50:1400,u90:1600,phi:27,qt:900,pt:930,thp:120,gf:0.2};
+  const d={...BASE,name:'SB-D02',field:'Sample field A',comp:'Cased & perforated',tvd:4724,md:5200,inc:30,az:90,gv:0.93,gH:0.894,gh:0.75,pi:2086,pr:1990,pb:1200,decl:35,nu:0.26,u10:3400,u50:3720,u90:4100,phi:35,qt:1100,pt:1850,thp:350,gf:0.28,wc:25};
+  a.hist=genHist(a,11,2015);b.hist=genHist(b,23,2017);d.hist=genHist(d,37,2019);
+  a.logs=genLogs(5,3300,3500);b.logs=genLogs(9,2660,2820);d.logs=genLogs(13,4640,4800);
+  return[a,b,c,d]}
+
+/* ---------- State ---------- */
+const KEY='mise-sand-v2';let W,sel=0;
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.wells)&&s.wells.length){W=s.wells.map(x=>({...BASE,...x}));sel=Math.min(s.sel||0,W.length-1)}}catch(e){}
+if(!W)W=samples();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({wells:W,sel}))}catch(e){}};
+const touch=w=>{CA.delete(w);save()};
+const cur=()=>W[sel];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n0=v=>v==null||!isFinite(v)?'–':Math.round(v).toLocaleString('en-US');
+const n2=v=>v==null||!isFinite(v)?'–':(+v).toFixed(2);
+const $=id=>document.getElementById(id);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
+const cssv=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color||'#777'};
+
+/* ---------- Plotting ---------- */
+function nice(min,max,n){const sp=max-min||1,s0=sp/n,mg=10**Math.floor(Math.log10(s0)),r=s0/mg,st=(r<1.5?1:r<3?2:r<7?5:10)*mg,o=[];for(let v=Math.ceil(min/st)*st;v<=max+st*1e-6;v+=st)o.push(+v.toFixed(10));return o}
+const fmt=t=>Math.abs(t)>=1000?Math.round(t).toLocaleString('en-US'):String(+(+t).toFixed(2));
+function niceMax(v){if(!(v>0))return 1;const mg=10**Math.floor(Math.log10(v)),r=v/mg;return(r<=1?1:r<=1.5?1.5:r<=2?2:r<=2.5?2.5:r<=3?3:r<=4?4:r<=5?5:r<=6?6:r<=8?8:10)*mg}
+function plot(svg,o){
+  const W=Math.max(300,svg.parentNode.clientWidth||600),H=o.h||Math.round(Math.min(460,Math.max(280,W*0.56)));
+  const m={l:62,r:o.y2?62:24,t:16,b:46},iw=W-m.l-m.r,ih=H-m.t-m.b,xs=o.x,ys=o.y,y2=o.y2;
+  const sx=v=>m.l+(v-xs.min)/(xs.max-xs.min)*iw,sy=(v,a=ys)=>m.t+(1-(v-a.min)/(a.max-a.min))*ih,f=v=>(+v).toFixed(1);
+  let g='',b='';const labs=[];
+  for(const t of nice(ys.min,ys.max,6))g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${f(sy(t))}" y2="${f(sy(t))}" class="gr"/><text x="${m.l-8}" y="${f(sy(t)+4)}" class="tk" text-anchor="end">${fmt(t)}</text>`;
+  if(y2)for(const t of nice(y2.min,y2.max,6))g+=`<text x="${W-m.r+8}" y="${f(sy(t,y2)+4)}" class="tk">${fmt(t)}</text>`;
+  let xt;if(xs.time){const y0=new Date(xs.min).getUTCFullYear(),y1=new Date(xs.max).getUTCFullYear(),st=Math.max(1,Math.ceil((y1-y0+1)/Math.max(2,Math.floor(iw/64))));xt=[];for(let y=y0;y<=y1+1;y+=st){const t=Date.UTC(y,0,1);if(t>=xs.min&&t<=xs.max)xt.push(t)}}
+  else xt=nice(xs.min,xs.max,Math.max(3,Math.floor(iw/90)));
+  for(const t of xt)g+=`<line x1="${f(sx(t))}" x2="${f(sx(t))}" y1="${m.t}" y2="${H-m.b}" class="gr"/><text x="${f(sx(t))}" y="${H-m.b+18}" class="tk" text-anchor="middle">${xs.time?new Date(t).getUTCFullYear():fmt(t)}</text>`;
+  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" class="at" text-anchor="middle">${esc(xs.label)}</text><text transform="translate(14 ${(m.t+H-m.b)/2}) rotate(-90)" class="at" text-anchor="middle">${esc(ys.label)}</text>`;
+  if(y2)g+=`<text transform="translate(${W-10} ${(m.t+H-m.b)/2}) rotate(90)" class="at" text-anchor="middle">${esc(y2.label)}</text>`;
+  for(const s of o.s){const Y=s.y2?v=>sy(v,y2):v=>sy(v),d=s.d||[];
+    if(s.t==='area')b+=`<path d="${d.map((p,i)=>(i?'L':'M')+f(sx(p[0]))+' '+f(Y(p[1]))).join('')}Z" fill="${s.c}" opacity="${s.o??1}"/>`;
+    else if(s.t==='vb'){for(const[a,c]of d)b+=`<rect x="${f(sx(a))}" y="${m.t}" width="${f(Math.max(2,sx(c)-sx(a)))}" height="${ih}" fill="${s.c}" opacity="${s.o??.14}"/>`}
+    else if(s.t==='bar'){const bw=Math.max(1.5,Math.min(14,iw/Math.max(1,d.length)*0.7));for(const p of d)if(p[1]!=null)b+=`<rect x="${f(sx(p[0])-bw/2)}" y="${f(Y(Math.max(p[1],0)))}" width="${f(bw)}" height="${f(Math.abs(Y(p[1])-Y(0)))}" fill="${s.c}" opacity="${s.o??.85}"/>`}
+    else if(s.t==='line'){let p='',pen=false;for(const q of d){if(q[1]==null||!isFinite(q[1])){pen=false;continue}p+=(pen?'L':'M')+f(sx(q[0]))+' '+f(Y(q[1]));pen=true}
+      b+=`<path d="${p}" fill="none" stroke="${s.c}" stroke-width="${s.w||2}" ${s.dash?`stroke-dasharray="${s.dash}"`:''} stroke-linejoin="round"/>`}
+    else if(s.t==='pts'){for(const q of d)if(q[1]!=null&&isFinite(q[1]))b+=`<circle cx="${f(sx(q[0]))}" cy="${f(Y(q[1]))}" r="${s.r||3.5}" fill="${s.c}" ${s.ring?`stroke="var(--panel)" stroke-width="2"`:''} opacity="${s.o??1}"/>`}
+    else if(s.t==='txt'){for(const q of d)b+=`<text x="${f(sx(q[0]))}" y="${f(Y(q[1]))}" fill="${s.c}" font-weight="700" font-size="${s.fs||15}" text-anchor="${q[3]||'middle'}">${esc(q[2])}</text>`}
+    if(s.lab){const v=d.filter(q=>q[1]!=null&&isFinite(q[1]));if(v.length){const q=s.lp!=null?v[Math.min(v.length-1,Math.max(0,Math.round(s.lp*(v.length-1))))]:v[v.length-1];
+      let x=sx(q[0]),y=Y(q[1])-8;x=Math.min(Math.max(x,m.l+4),W-m.r-2);y=Math.min(Math.max(y,m.t+12),H-m.b-4);labs.push({x,y,t:s.lab,c:s.c})}}}
+  labs.sort((a,c)=>a.y-c.y);for(let i=1;i<labs.length;i++)if(labs[i].y-labs[i-1].y<15&&Math.abs(labs[i].x-labs[i-1].x)<160)labs[i].y=labs[i-1].y+15;
+  const L=labs.map(l=>`<text x="${f(l.x)}" y="${f(l.y)}" class="lb" fill="${l.c}" text-anchor="${l.x>W-m.r-60?'end':'start'}">${esc(l.t)}</text>`).join('');
+  const id='k'+Math.random().toString(36).slice(2,8);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+  svg.innerHTML=`<defs><clipPath id="${id}"><rect x="${m.l}" y="${m.t-2}" width="${iw+2}" height="${ih+2}"/></clipPath></defs>${g}<g clip-path="url(#${id})">${b}</g>${L}<line class="xh" y1="${m.t}" y2="${H-m.b}"/>`;
+  const tip=svg.parentNode.querySelector('.tip'),xh=svg.querySelector('.xh'),ts=o.s.filter(s=>s.tip);
+  if(!tip||!ts.length)return;
+  svg.onpointermove=e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width;if(px<m.l||px>W-m.r){tip.style.display='none';return}
+    const xv=xs.min+(px-m.l)/iw*(xs.max-xs.min),tol=(xs.max-xs.min)/25;let rows='',bx=null;
+    for(const s of ts){let best=null,bd=Infinity;for(const q of s.d){if(q[1]==null||!isFinite(q[1]))continue;const dd=Math.abs(q[0]-xv);if(dd<bd){bd=dd;best=q}}
+      if(best&&bd<=tol){bx??=best[0];rows+=`<div><span class="dot" style="background:${s.c}"></span>${esc(s.tip)}: <b>${s.fmt?s.fmt(best[1]):fmt(best[1])}</b></div>`}}
+    if(!rows){tip.style.display='none';return}
+    const hx=xs.time?ymd(bx):(xs.tf?xs.tf(bx):fmt(bx));tip.innerHTML=`<div style="opacity:.75">${esc(xs.tipLabel||'')} ${esc(hx)}</div>${rows}`;tip.style.display='block';
+    xh.setAttribute('x1',sx(bx));xh.setAttribute('x2',sx(bx));xh.style.display='block';
+    const cw=svg.parentNode.clientWidth,tx=(sx(bx)/W)*r.width;tip.style.left=Math.min(Math.max(0,tx+14),cw-tip.offsetWidth)+'px';tip.style.top=Math.max(0,(e.clientY-r.top)-tip.offsetHeight-12)+'px'};
+  svg.onpointerleave=()=>{tip.style.display='none';xh.style.display='none'}}
+
+/* ---------- Tabs ---------- */
+const TABS=['dashboard','learn','inputs','cdplog','envelope','wellpath','nodal','monitoring','prediction','validation','report'];
+const tab=()=>{const h=location.hash.slice(1);return TABS.includes(h)?h:'dashboard'};
+function wellSel(){$('well').innerHTML=W.map((w,i)=>`<option value="${i}"${i===sel?' selected':''}>${esc(w.name||'Well '+(i+1))}</option>`).join('');
+  const S=E.state(cur());$('pill').textContent=S.st;$('pill').style.background=S.col}
+function render(){wellSel();const t=tab();
+  document.querySelectorAll('section[data-tab]').forEach(s=>s.classList.toggle('on',s.dataset.tab===t));
+  document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+t));
+  ({dashboard:rDash,inputs:rInputs,cdplog:rLog,envelope:rEnv,wellpath:rWp,nodal:rNod,monitoring:rMon,prediction:rPred,learn:rLearn,validation:rVal,report:rRep})[t]()}
+const CC={P10:'var(--bad)',P50:'var(--warn)',P90:'var(--blue)'};
+
+/* ---------- Dashboard ---------- */
+function rDash(){const SS=W.map(w=>({w,S:E.state(w)})),act=SS.filter(x=>x.w.sc!=='Yes');
+  const risk=act.filter(x=>x.S.ratio>1||x.S.cdp<=0).length,cau=act.filter(x=>x.S.ratio>0.8&&x.S.ratio<=1).length,qt=SS.reduce((a,x)=>a+(x.S.op?.q||0),0),qsf=act.reduce((a,x)=>a+x.S.qsf,0),over=act.reduce((a,x)=>a+Math.max(0,(x.S.op?.q||0)-x.S.qsf),0);
+  const crps=act.map(x=>{const c=x.S.crp;return c==null?null:c>=x.w.pr?0:x.w.decl>0?(x.w.pr-c)/x.w.decl:null}).filter(v=>v!=null),ec=crps.length?Math.min(...crps):null;
+  $('dkp').innerHTML=[['Wells',W.length,''],['Sanding risk',risk,'wells'],['Caution',cau,'wells'],['Total liquid rate',n0(qt),'bbl/d'],['Sand-free capacity',n0(qsf),'bbl/d'],['Rate above sand limit',n0(over),'bbl/d'],['Earliest CRP',ec==null?'None':ec===0?'Now':n2(ec),ec?'years':'']].map(([l,v,u])=>`<div><span>${l}</span><b>${v}<em>${u}</em></b></div>`).join('');
+  const mx1=Math.max(1,...act.map(x=>Math.max(x.S.dd||0,x.S.cdp))),mx2=Math.max(1,...act.map(x=>Math.max(x.S.op?.q||0,x.S.qsf)));
+  const br=(v,mx,c)=>`<div class="bar" style="height:12px;margin:3px 0"><i style="width:${Math.min(100,v/mx*100)}%;background:${c}"></i></div>`;
+  $('dBars1').innerHTML=act.map(({w,S})=>`<div style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><b>${esc(w.name)}</b><span class="note" style="margin:0">DD ${n0(S.dd)} · CDP ${n0(S.cdp)} psi</span></div>${br(S.dd||0,mx1,S.col)}${br(S.cdp,mx1,'var(--mute)')}</div>`).join('')+'<p class="note">Upper bar: applied drawdown (status colour). Lower bar: CDP on the design case.</p>';
+  $('dBars2').innerHTML=act.map(({w,S})=>`<div style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><b>${esc(w.name)}</b><span class="note" style="margin:0">${n0(S.op?.q)} of ${n0(S.qsf)} bbl/d</span></div>${br(S.op?.q||0,mx2,S.col)}${br(S.qsf,mx2,'var(--ok)')}</div>`).join('')+'<p class="note">Upper bar: current rate. Lower bar: maximum sand-free rate.</p>';
+  $('ovt').innerHTML=`<thead><tr><th>Well</th><th>Criterion</th><th>Pr (psi)</th><th>FBHP (psi)</th><th>DD (psi)</th><th>CDP (psi)</th><th>DD / CDP</th><th>CRP (psi)</th><th>Rate (bbl/d)</th><th>Sand-free max</th><th>Status</th></tr></thead><tbody>${SS.map(({w,S},i)=>{const sc=w.sc==='Yes';
+    return`<tr style="cursor:pointer${i===sel?';background:color-mix(in srgb,var(--acc) 8%,transparent)':''}" data-i="${i}"><td><b>${esc(w.name)}</b><br><span class="note">${esc(w.field)} · ${w.inc>5?'Deviated '+n0(w.inc)+'°':'Vertical'} · ${esc(w.comp)}</span></td><td>${esc(CRIT[w.crit])}</td>
+    <td>${n0(w.pr)}</td><td>${S.op?n0(S.op.pwf):'–'}</td><td>${n0(S.dd)}</td><td>${sc?'n/a':n0(S.cdp)}</td><td>${sc?'n/a':n2(S.ratio)}</td><td>${sc?'n/a':S.crp==null?'None':n0(S.crp)}</td><td>${S.op?n0(S.op.q):'–'}</td><td>${sc?'n/a':n0(S.qsf)}</td><td><span class="dot" style="background:${S.col}"></span>${S.st}</td></tr>`}).join('')}</tbody>`;
+  $('ovt').querySelectorAll('tr[data-i]').forEach(r=>r.onclick=()=>{sel=+r.dataset.i;save();location.hash='#envelope';render()})}
+
+/* ---------- Inputs ---------- */
+const F=[
+ ['Well',[['name','Well name','','text'],['field','Field / platform','','text'],['sc','Active sand control','','sel',['No','Yes']],['comp','Completion','','sel',['Open hole','Cased & perforated']],['fluid','Produced fluid','','sel',['Oil','Gas']],['tvd','Reference depth (TVD)','ft'],['md','Measured depth','ft'],['inc','Inclination','deg'],['az','Well azimuth (from north)','deg']]],
+ ['Reservoir',[['pi','Initial reservoir pressure','psi'],['pr','Current reservoir pressure','psi'],['pb','Bubble-point pressure','psi'],['decl','Pressure decline','psi/yr']]],
+ ['In-situ stress',[['gv','Vertical stress gradient σv','psi/ft'],['gH','Max horizontal stress gradient σH','psi/ft'],['gh','Min horizontal stress gradient σh','psi/ft'],['azH','σH azimuth (from north)','deg'],['nu','Poisson ratio',''],['biot','Biot coefficient',''],['sp','Stress-path coefficient Δσh/ΔP (blank = poroelastic η)',''],['svd','Vertical stress depletes too','','sel',['No','Yes']]]],
+ ['Rock strength & criterion',[['crit','Failure criterion','','sel',[['mogi','Mogi–Coulomb (3D)'],['mohr','Mohr–Coulomb (3D)'],['willson','Willson TWC (cavity)']]],['u10','UCS P10','psi'],['u50','UCS P50','psi'],['u90','UCS P90','psi'],['phi','Internal friction angle','deg'],['twcM','TWC source (Willson)','','sel',[['ratio14','TWC = 1.4 × UCS'],['cuulong','Cuu Long power law'],['measured','Measured TWC (P50)']]],['twc','Measured TWC at P50','psi'],['bf','Boost factor b_f (Willson)',''],['tens','Add tensile check (Weingarten & Perkins)','','sel',['Yes','No']],['dc','Design case','','sel',['P10','P50','P90']]]],
+ ['Well model',[['qt','Well test liquid rate','bbl/d'],['pt','Well test FBHP','psi'],['thp','Tubing head pressure','psi'],['gf','Average flowing gradient','psi/ft'],['tid','Tubing ID','in'],['fd','Darcy friction factor',''],['wc','Water cut','%']]]];
+const SELK=new Set(F.flatMap(g=>g[1]).filter(f=>f[3]==='sel'||f[3]==='text').map(f=>f[0]));
+function regime(w){const v=w.gv,H=w.gH,h=w.gh;return v>=H&&H>=h?'Normal fault (σv > σH > σh)':H>=v&&v>=h?'Strike-slip (σH > σv > σh)':H>=h&&h>=v?'Reverse fault (σH > σh > σv)':'Check stress gradients (σH < σh)'}
+function rInputs(){const w=cur(),eta=E.eta(w),s=E.stress(w,w.pr);
+  const notes={'In-situ stress':`Regime: <b>${regime(w)}</b>. Poroelastic η = ${eta.toFixed(3)}. Stresses at current Pr: σv ${n0(s.sv)}, σH ${n0(s.sH)}, σh ${n0(s.sh)} psi. Hydrostatic depletion of σh is typically 0.5–0.9 × ΔP in field data; calibrate when stress tests exist.`,
+    'Rock strength & criterion':`Cohesion at P50 = ${n0(coh(w.u50,w.phi))} psi (UCS = 2c·cosφ/(1−sinφ)). Friction angle from porosity (Weingarten & Perkins): φ = 57.8 − 105·porosity. Willson effective strength U = b_f × 1.55 × TWC = ${n0(w.bf*1.55*E.twc(w,w.u50))} psi (b_f = 2 published for cased & perforated wells). Tensile CDP at P50 = ${n0(E.tensile(w,w.pr,w.u50))} psi.`,
+    'Well model':`Liquid-only gradient at this water cut ≈ ${(0.433*((1-w.wc/100)*0.85+w.wc/100*1.03)).toFixed(3)} psi/ft; gas lowers it. PI from test = ${n2(E.J(w))} bbl/d/psi.`};
+  $('form').innerHTML=F.map(([g,fs])=>`<div class="card"><h3 style="margin-bottom:12px">${g}</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${fs.map(([k,l,u,t,opt])=>`<div class="fld"><label for="i_${k}">${esc(l)}${u?` (${u})`:''}</label>${t==='sel'?`<select id="i_${k}" data-k="${k}">${opt.map(o=>{const[v,lab]=Array.isArray(o)?o:[o,o];return`<option value="${v}"${w[k]===v?' selected':''}>${lab}</option>`}).join('')}</select>`:`<input id="i_${k}" data-k="${k}" ${t==='text'?'type="text"':'type="number" step="any" inputmode="decimal"'} value="${esc(w[k])}"${k==='sp'?` placeholder="${eta.toFixed(3)}"`:''}>`}</div>`).join('')}</div>${notes[g]?`<p class="note">${notes[g]}</p>`:''}</div>`).join('');
+  $('form').querySelectorAll('[data-k]').forEach(el=>el.onchange=()=>{const k=el.dataset.k;
+    if(SELK.has(k))w[k]=el.value;else if(k==='sp'||k==='twc')w[k]=el.value.trim()===''?'':+el.value;else{const v=+el.value;if(isFinite(v)&&el.value!=='')w[k]=v;else el.value=w[k]}
+    touch(w);wellSel();rInputs()})}
+
+/* ---------- CDP log ---------- */
+let logSel=null;
+const logOpt=()=>({por:$('lPor').value,ucs:$('lUcs').value,cal:+$('lCal').value||1,vsh:+$('lVsh').value||0.5,rma:+$('lRma').value||2.65});
+function trk(svg,rows,tracks,onPick){const W=Math.max(320,svg.parentNode.clientWidth||600),H=Math.max(460,Math.min(760,rows.length*3+80)),l=58,t=34,b=10,n=tracks.length,tw=(W-l)/n,ih=H-t-b;
+  const d0=rows[0].depth,d1=rows[rows.length-1].depth,sy=d=>t+(d-d0)/(d1-d0)*ih,f=v=>(+v).toFixed(1);let g='';
+  for(const dv of nice(d0,d1,8))g+=`<line x1="${l}" x2="${W}" y1="${f(sy(dv))}" y2="${f(sy(dv))}" class="gr"/><text x="${l-6}" y="${f(sy(dv)+4)}" class="tk" text-anchor="end">${fmt(dv)}</text>`;
+  g+=`<text transform="translate(12 ${t+ih/2}) rotate(-90)" class="at" text-anchor="middle">Depth (ft TVD)</text>`;
+  tracks.forEach((T,j)=>{const x0=l+j*tw+6,x1=l+(j+1)*tw-6,sx=v=>x0+(v-T.min)/(T.max-T.min)*(x1-x0);
+    g+=`<rect x="${x0}" y="${t}" width="${x1-x0}" height="${ih}" fill="none" stroke="var(--line)"/><text x="${(x0+x1)/2}" y="14" class="at" text-anchor="middle" font-weight="600">${esc(T.label)}</text><text x="${x0}" y="28" class="tk">${fmt(T.min)}</text><text x="${x1}" y="28" class="tk" text-anchor="end">${fmt(T.max)}</text>`;
+    for(const sh of T.shade||[])g+=`<rect x="${x0}" y="${f(sy(sh[0]))}" width="${x1-x0}" height="${f(Math.max(1.5,sy(sh[1])-sy(sh[0])))}" fill="${sh[2]}" opacity="${sh[3]??.25}"/>`;
+    for(const s of T.s){if(s.t==='v'){g+=`<line x1="${f(sx(s.v))}" x2="${f(sx(s.v))}" y1="${t}" y2="${t+ih}" stroke="${s.c}" stroke-width="2" stroke-dasharray="5 4"/>`;continue}
+      let p='',pen=false;for(const r of rows){const v=s.f(r);if(v==null||!isFinite(v)){pen=false;continue}const lo=Math.min(T.min,T.max),hi=Math.max(T.min,T.max);p+=(pen?'L':'M')+f(sx(Math.max(lo,Math.min(hi,v))))+' '+f(sy(r.depth));pen=true}
+      g+=`<path d="${p}" fill="none" stroke="${s.c}" stroke-width="${s.w||1.6}"/>`}});
+  if(logSel!=null)g+=`<line x1="${l}" x2="${W}" y1="${f(sy(logSel))}" y2="${f(sy(logSel))}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);svg.innerHTML=g;
+  const tip=svg.parentNode.querySelector('.tip');const near=e=>{const r=svg.getBoundingClientRect(),py=(e.clientY-r.top)*H/r.height,dv=d0+(py-t)/ih*(d1-d0);let best=rows[0];for(const q of rows)if(Math.abs(q.depth-dv)<Math.abs(best.depth-dv))best=q;return{best,r}};
+  svg.onpointermove=e=>{const{best,r}=near(e);tip.innerHTML=`<div style="opacity:.75">Depth ${fmt(best.depth)} ft</div>`+tracks.flatMap(T=>T.s.filter(s=>s.f).map(s=>`<div><span class="dot" style="background:${s.c}"></span>${esc(s.n)}: <b>${s.fm?s.fm(s.f(best)):fmt(s.f(best)??NaN)}</b></div>`)).join('');tip.style.display='block';tip.style.left=Math.min(e.clientX-r.left+14,svg.parentNode.clientWidth-tip.offsetWidth)+'px';tip.style.top=Math.max(0,e.clientY-r.top-tip.offsetHeight-10)+'px'};
+  svg.onpointerleave=()=>tip.style.display='none';svg.onclick=e=>onPick(near(e).best.depth)}
+function sandBands(rows,test,col){const B=[];let s=null;rows.forEach((r,i)=>{const on=test(r);if(on&&s==null)s=r.depth;if((!on||i===rows.length-1)&&s!=null){B.push([s,on?r.depth:rows[i-1].depth,col]);s=null}});return B}
+function rLog(){const w=cur(),o=logOpt(),R=LOG.run(w,o),S=E.state(w),dd=S.dd||0,cs=w.crit==='mohr'?'cMohr':'cMogi';
+  $('logNote').textContent=R.length?`${R.length} samples · ${n0(R[0].depth)}–${n0(R[R.length-1].depth)} ft · applied DD ${n0(dd)} psi`:'No logs for this well';
+  if(!R.length){$('cLog').innerHTML='';$('logSel').innerHTML='<p class="note">Paste log data below to build the CDP log.</p>';$('logSum').innerHTML='';return}
+  const cmax=niceMax(Math.max(dd,...R.map(r=>Math.max(r.cMogi||0,r.cMohr||0)))*1.05),umax=niceMax(Math.max(...R.map(r=>r.ucs||0))*1.05);
+  const risk=sandBands(R,r=>r.sand&&r[cs]!=null&&r[cs]<dd,'var(--bad)');
+  trk($('cLog'),R,[
+    {label:'Gamma ray (API)',min:0,max:150,shade:sandBands(R,r=>r.sand,'#e5c33a',.35),s:[{f:r=>r.gr,c:'var(--ok)',n:'GR'}]},
+    {label:'Porosity (v/v)',min:0.45,max:0,s:[{f:r=>r.phi,c:'var(--blue)',n:'Porosity',fm:n2}]},
+    {label:'Friction angle (°)',min:15,max:50,s:[{f:r=>r.fa,c:'var(--mute)',n:'Friction angle'}]},
+    {label:'UCS (psi)',min:0,max:umax,s:[{f:r=>r.ucs,c:'#7a2a7d',n:'UCS'}]},
+    {label:'CDP (psi)',min:0,max:cmax,shade:risk,s:[{f:r=>r.sand?r.cMogi:null,c:'var(--warn)',n:'CDP Mogi',w:2},{f:r=>r.sand?r.cMohr:null,c:'var(--ink)',n:'CDP Mohr'},{t:'v',v:dd,c:'var(--acc)'}]}],
+    d=>{logSel=d;rLog()});
+  const sand=R.filter(r=>r.sand&&r[cs]!=null),weak=sand.length?sand.reduce((a,b)=>b[cs]<a[cs]?b:a):null,riskFt=risk.reduce((a,b)=>a+(b[1]-b[0]+2),0);
+  const sr=logSel!=null?R.reduce((a,b)=>Math.abs(b.depth-logSel)<Math.abs(a.depth-logSel)?b:a):weak;
+  $('logSel').innerHTML=sr?`<h3>${logSel!=null?'Selected':'Weakest sand'} · ${n0(sr.depth)} ft</h3><table style="margin-top:8px"><tbody>
+    <tr><td>Lithology</td><td><b>${sr.sand?'Sand':'Shale'}</b> (Vsh ${n2(sr.vsh)})</td></tr><tr><td>Porosity</td><td><b>${n2(sr.phi)}</b></td></tr><tr><td>Friction angle</td><td><b>${n0(sr.fa)}°</b></td></tr>
+    <tr><td>UCS · cohesion</td><td><b>${n0(sr.ucs)}</b> · ${n0(sr.c)} psi</td></tr><tr><td>Pr at depth</td><td>${n0(sr.pr)} psi</td></tr><tr><td>CDP Mogi–Coulomb</td><td><b>${n0(sr.cMogi)}</b> psi</td></tr><tr><td>CDP Mohr–Coulomb</td><td><b>${n0(sr.cMohr)}</b> psi</td></tr></tbody></table>
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="bUseD">Use this depth for the envelope</button></div><p class="note">Sets UCS P50 = log UCS (P10/P90 at ±10%) and the friction angle. Depth and pressures stay as entered.</p>`:'';
+  const bu=$('bUseD');if(bu&&sr)bu.onclick=()=>{w.u50=Math.round(sr.ucs);w.u10=Math.round(sr.ucs*0.9);w.u90=Math.round(sr.ucs*1.1);w.phi=Math.round(sr.fa*10)/10;touch(w);location.hash='#envelope'};
+  $('logSum').innerHTML=`<table><tbody><tr><td>Net sand</td><td><b>${n0(sand.length*2)}</b> ft</td></tr><tr><td>Sand where DD > CDP</td><td><b>${n0(riskFt)}</b> ft</td></tr><tr><td>Weakest sand</td><td><b>${weak?n0(weak.depth):'–'}</b> ft · CDP ${weak?n0(weak[cs]):'–'} psi</td></tr><tr><td>Criterion for flags</td><td>${CRIT[w.crit==='mohr'?'mohr':'mogi']}</td></tr></tbody></table>`}
+function parseLog(t){const L=t.trim().split(/\r?\n/).filter(Boolean);if(L.length<2)return[];const h=L[0].toLowerCase().split(/[,;\t]/).map(s=>s.trim()),ix=k=>h.findIndex(x=>x===k||(k==='depth'&&(x==='md'||x==='tvd'||x==='dept')));
+  const num=v=>v==null||v.trim()===''||!isFinite(+v)||+v===-999.25?null:+v;return L.slice(1).map(l=>{const c=l.split(/[,;\t]/);return{depth:num(c[ix('depth')]),gr:num(c[ix('gr')]),rhob:num(c[ix('rhob')]),nphi:num(c[ix('nphi')]),dt:num(c[ix('dt')])}}).filter(r=>r.depth!=null)}
+
+/* ---------- Envelope ---------- */
+function kpis(w,S){const sc=w.sc==='Yes';return[['Reservoir pressure',n0(w.pr),'psi'],['Flowing BHP (model)',S.op?n0(S.op.pwf):'–','psi'],['Applied drawdown',n0(S.dd),'psi'],
+  [`CDP (${S.c})`,sc?'n/a':n0(S.cdp),sc?'':'psi'],['DD / CDP',sc?'n/a':n2(S.ratio),''],[`CRP (${S.c})`,sc?'n/a':S.crp==null?'None':n0(S.crp),sc||S.crp==null?'':'psi'],['Max sand-free rate',sc?'n/a':n0(S.qsf),sc?'':'bbl/d']]
+  .map(([l,v,u])=>`<div><span>${l}</span><b>${v}<em>${u}</em></b></div>`).join('')}
+function envSeries(w,c,N=100){const ps=[...Array(N+1)].map((_,i)=>w.pi*i/N),low=p=>Math.min(p,E.cbc(w,p,c));
+  return{ps,red:[[0,0],...ps.map(p=>[p,low(p)]),[w.pi,0]],green:[...ps.map(p=>[p,p]),...ps.slice().reverse().map(p=>[p,low(p)])],low}}
+function rEnv(){const w=cur(),S=E.state(w),c=w.dc,H=E.hist(w),mx=niceMax(w.pi*1.05),V=envSeries(w,c);
+  $('kp').innerHTML=kpis(w,S);$('envCase').textContent=`${CRIT[w.crit]} · shading on ${c} (UCS ${n0(w[E.key[c]])} psi)`;
+  const lines=['P10','P50','P90'].map(k=>({t:'line',d:V.ps.map(p=>[p,E.cb(w,p,k)]),c:CC[k],dash:k===c?'':'6 4',w:k===c?2.5:1.6,lab:`CBHP ${k}`,lp:.97,tip:`CBHP ${k}`,fmt:n0}));
+  const s=[{t:'area',d:V.red,c:'var(--sand)',o:.85},{t:'area',d:V.green,c:'var(--safe)',o:.85},...lines,
+    {t:'line',d:[[0,0],[mx,mx]],c:'var(--ink)',w:1.5,lab:'Pr = FBHP (no drawdown)',lp:.5},
+    {t:'txt',d:[[w.pi*0.5,w.pi*0.1,'Sand prone'],[w.pi*0.97,(w.pi*0.97+V.low(w.pi*0.97))/2,'Sand free','end']],c:'#fff'}];
+  if(H.length)s.push({t:'pts',d:H.filter(r=>r.pwf!=null).map(r=>[r.pr,r.pwf]),c:'#f2c230',r:2.6,o:.95,tip:'Measured FBHP',fmt:n0});
+  if(w.sc!=='Yes'&&S.op)s.push({t:'line',d:[[w.pr,S.cb],[w.pr,w.pr]],c:'var(--ink)',w:3,dash:'2 3'},{t:'pts',d:[[w.pr,S.op.pwf]],c:'var(--ink)',r:6.5,ring:1,lab:`Current · DD ${n0(S.dd)} psi`});
+  if(S.crp!=null&&w.sc!=='Yes')s.push({t:'pts',d:[[S.crp,S.crp]],c:'#f2c230',r:6.5,ring:1,lab:`CRP ${n0(S.crp)} psi`});
+  plot($('cEnv'),{x:{min:0,max:mx,label:'Static reservoir pressure (psi)',tipLabel:'Pr'},y:{min:0,max:mx,label:'Flowing bottomhole pressure (psi)'},s});
+  $('verd').innerHTML=w.sc==='Yes'?`<div class="verdict" style="border-color:var(--blue)"><b>Sand control installed</b>The envelope is shown for reference; drawdown limits come from the completion.</div>`
+   :`<div class="verdict" style="border-color:${S.col}"><b>${S.st}</b>${S.ratio==null?'The well model does not flow at this THP.':S.cdp<=0?'Reservoir pressure is at or below the CRP: no sand-free drawdown remains. Plan sand control.':S.ratio>1?`Applied drawdown is ${n0(S.dd-S.cdp)} psi above the ${c} CDP. Limit rate to ${n0(S.qsf)} bbl/d or hold THP ≥ ${n0(S.thpMin)} psi.`:`${n0(S.cdp-S.dd)} psi of drawdown headroom on the ${c} case.`}</div>`;
+  $('caseT').innerHTML=`<thead><tr><th>Case</th><th>UCS</th><th>CBHP</th><th>CDP</th><th>CRP</th><th>DD/CDP</th></tr></thead><tbody>${['P10','P50','P90'].map(k=>{const cd=E.cdp(w,w.pr,k),cr=E.crp(w,k);return`<tr${k===c?' style="font-weight:700"':''}><td><span class="dot" style="background:${CC[k]}"></span>${k}</td><td>${n0(w[E.key[k]])}</td><td>${n0(E.cbc(w,w.pr,k))}</td><td>${n0(cd)}</td><td>${cr==null?'None':n0(cr)}</td><td>${S.dd==null?'–':cd>0?n2(S.dd/cd):'∞'}</td></tr>`}).join('')}</tbody>`;
+  const u=w[E.key[c]],cr=k=>Math.max(0,w.pr-Math.max(0,E.shear(w,w.pr,u,{crit:k})));
+  $('critT').innerHTML=`<thead><tr><th>Criterion at ${c}</th><th>CDP (psi)</th></tr></thead><tbody>${['mogi','mohr','willson'].map(k=>`<tr${k===w.crit?' style="font-weight:700"':''}><td>${CRIT[k]}</td><td>${n0(cr(k))}</td></tr>`).join('')}<tr${w.tens==='Yes'?'':' style="opacity:.6"'}><td>Tensile, perforation tip (${esc(w.fluid)})</td><td>${n0(E.tensile(w,w.pr,u))}</td></tr></tbody>`;
+  const dmx=niceMax(Math.max(E.cdp(w,w.pi,'P90'),...H.map(r=>r.dd||0),S.dd||0)*1.1);
+  const ds=['P10','P50','P90'].map(k=>({t:'line',d:V.ps.map(p=>[p,E.cdp(w,p,k)]),c:CC[k],w:k===c?2.6:1.6,dash:k===c?'':'6 4',lab:`CDP ${k}`,lp:.9,tip:`CDP ${k}`,fmt:n0}));
+  if(H.length)ds.push({t:'pts',d:H.filter(r=>r.dd!=null).map(r=>[r.pr,r.dd]),c:'var(--ink)',r:2.8,o:.6,tip:'Applied DD',fmt:n0,lab:'Applied drawdown (history)',lp:0});
+  if(S.dd!=null)ds.push({t:'pts',d:[[w.pr,S.dd]],c:'var(--acc)',r:6.5,ring:1,lab:'Current'});
+  plot($('cDep'),{h:320,x:{min:0,max:mx,label:'Static reservoir pressure (psi)',tipLabel:'Pr'},y:{min:0,max:dmx,label:'Drawdown (psi)'},s:ds})}
+
+/* ---------- Well path ---------- */
+const T1={NF:{gv:.993,gH:.734,gh:.697},SS:{gv:.8,gH:.85,gh:.65},RF:{gv:.8,gH:.9,gh:.85}};
+function wpWell(){const w=cur(),src=$('wpSrc').value;if(src==='well')return w;
+  const u=2*800*Math.cos(30*D2R)/(1-Math.sin(30*D2R));return{...w,...T1[src],tvd:3400,pi:0.42*3400,pr:0.42*3400,nu:.22,biot:.8,phi:30,u10:u,u50:u,u90:u,sp:'',svd:'No',azH:0}}
+function rWp(){const w=wpWell(),cr=$('wpCrit').value,u=w[E.key[w.dc]],pr=w.pr,cb=(a,i)=>Math.max(0,E.shear(w,pr,u,{crit:cr,a,i})),incs=[...Array(19)].map((_,k)=>k*5);
+  const cols=['var(--ink)','var(--blue)','var(--warn)','var(--bad)'];
+  plot($('cWp'),{h:340,x:{min:0,max:90,label:'Inclination (deg)',tipLabel:'Inclination',tf:n0},y:{min:0,max:niceMax(pr*1.05),label:'Critical wellbore pressure (psi)'},s:[
+    {t:'line',d:[[0,pr],[90,pr]],c:'var(--mute)',dash:'4 4',w:1.2,lab:'Reservoir pressure',lp:.3},
+    ...[0,30,60,90].map((a,j)=>({t:'line',d:incs.map(i=>[i,cb(a,i)]),c:cols[j],w:2,lab:`α = ${a}°`,lp:.15+j*.22,tip:`α ${a}°`,fmt:n0}))]});
+  const cv=$('cMap'),W=cv.parentNode.clientWidth,Hh=Math.min(460,Math.max(320,W*0.8));cv.width=W*devicePixelRatio;cv.height=Hh*devicePixelRatio;cv.style.height=Hh+'px';
+  const g=cv.getContext('2d');g.scale(devicePixelRatio,devicePixelRatio);const cx=W/2,cy=Hh/2,R=Math.min(W,Hh)/2-34,ink=cssv('--ink');
+  let best={v:-1},vals=[],vmin=Infinity,vmax=-Infinity;
+  for(let i=0;i<=90;i+=6)for(let az=0;az<360;az+=10){const v=pr-cb(az-w.azH,i);vals.push([i,az,v]);vmin=Math.min(vmin,v);vmax=Math.max(vmax,v);if(v>best.v)best={v,i,az}}
+  const colr=t=>{t=Math.max(0,Math.min(1,t));const a=[200,55,30],b=[230,170,40],c=[63,154,98],[p,q,s]=t<.5?[a,b,t*2]:[b,c,(t-.5)*2];return`rgb(${p.map((x,k)=>Math.round(x+(q[k]-x)*s)).join(',')})`};
+  for(const[i,az,v]of vals){const r0=Math.max(0,(i-3)/90*R),r1=Math.min(R,(i+3)/90*R),a0=(az-5-90)*D2R,a1=(az+5-90)*D2R;g.beginPath();g.arc(cx,cy,r1,a0,a1);g.arc(cx,cy,r0,a1,a0,true);g.closePath();g.fillStyle=colr((v-vmin)/((vmax-vmin)||1));g.fill()}
+  g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=1;for(const i of[30,60,90]){g.beginPath();g.arc(cx,cy,i/90*R,0,7);g.stroke()}
+  g.fillStyle=ink;g.font='12px Schibsted Grotesk, sans-serif';g.textAlign='center';[['N',0],['E',90],['S',180],['W',270]].forEach(([t,a])=>g.fillText(t,cx+(R+16)*Math.sin(a*D2R),cy-(R+16)*Math.cos(a*D2R)+4));
+  const arrow=(a,col,lab)=>{g.strokeStyle=col;g.lineWidth=2.5;g.beginPath();g.moveTo(cx-R*Math.sin(a*D2R),cy+R*Math.cos(a*D2R));g.lineTo(cx+R*Math.sin(a*D2R),cy-R*Math.cos(a*D2R));g.stroke();g.fillStyle=col;g.fillText(lab,cx+(R-14)*Math.sin(a*D2R)+12,cy-(R-14)*Math.cos(a*D2R))};
+  arrow(w.azH,'#111','σH');const pt=(i,az,col,lab,dy)=>{const r=i/90*R,x=cx+r*Math.sin(az*D2R),y=cy-r*Math.cos(az*D2R);g.beginPath();g.arc(x,y,7,0,7);g.fillStyle=col;g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();g.font='600 12px Schibsted Grotesk, sans-serif';g.lineWidth=4;g.strokeStyle='rgba(255,255,255,.85)';g.textAlign='left';g.strokeText(lab,x+10,y+dy);g.fillStyle='#151412';g.fillText(lab,x+10,y+dy);g.textAlign='center'};
+  pt(best.i,best.az,'#f2c230','Optimum',16);if($('wpSrc').value==='well')pt(w.inc,((w.az%360)+360)%360,'#151412','Current',-8);
+  const curV=pr-cb(w.az-w.azH,w.inc);
+  $('wpOut').innerHTML=`<p class="note">Centre = vertical, rim = horizontal; angle = azimuth from north. Colour: CDP from red (lowest) to green (highest, ${n0(vmax)} psi).</p><table><tbody><tr><td>Optimum trajectory</td><td><b>${best.i}° incl · ${best.az}° az</b></td></tr><tr><td>CDP at optimum</td><td><b>${n0(best.v)}</b> psi</td></tr>${$('wpSrc').value==='well'?`<tr><td>CDP on current path</td><td><b>${n0(curV)}</b> psi</td></tr>`:''}<tr><td>Stress regime</td><td>${regime(w)}</td></tr></tbody></table>`}
+
+/* ---------- Nodal ---------- */
+function rNod(){const w=cur(),S=E.state(w),c=w.dc,J=S.J,aof=S.aof;
+  [['sTHP','thp','vTHP',0],['sGF','gf','vGF',3],['sPR','pr','vPR',0]].forEach(([s,k,v,d])=>{const el=$(s);if(k==='pr')el.max=w.pi;el.value=w[k];$(v).textContent=(+w[k]).toFixed(d);
+    el.oninput=()=>{w[k]=+el.value;touch(w);wellSel();rNod()}});
+  $('nodCase').textContent=`Sand limit: ${c} critical BHFP ${n0(S.cb)} psi`;
+  const xm=niceMax(Math.max(aof,S.op?S.op.q:0)*1.05),ym=niceMax(Math.max(w.pr,E.vlp(w,xm*0.95))*1.08),N=120,qs=[...Array(N+1)].map((_,i)=>aof*i/N);
+  const s=[];if(w.sc!=='Yes')s.push({t:'area',d:[[0,0],[0,S.cb],[xm,S.cb],[xm,0]],c:'var(--sand)',o:.18},{t:'line',d:[[0,S.cb],[xm,S.cb]],c:'var(--bad)',w:1.8,dash:'6 4',lab:`Critical BHFP (${c}) — sand failure below`,lp:0});
+  s.push({t:'line',d:qs.map(q=>[q,E.pwfAt(w,J,w.pr,q)]),c:'var(--ok)',w:2.6,lab:'IPR',lp:.12,tip:'IPR FBHP',fmt:n0},
+   {t:'line',d:[...Array(N+1)].map((_,i)=>[xm*i/N,E.vlp(w,xm*i/N)]),c:'var(--blue)',w:2.6,lab:`VLP @ THP ${n0(w.thp)} psi`,lp:.97,tip:'VLP FBHP',fmt:n0});
+  if(w.sc!=='Yes'&&S.qsf>0){const t2={...w,thp:S.thpMin};s.push({t:'line',d:[...Array(N+1)].map((_,i)=>[xm*i/N,E.vlp(t2,xm*i/N)]),c:'var(--blue)',w:1.5,dash:'3 4',lab:`VLP @ THP ${n0(S.thpMin)} psi (sand-free)`,lp:.97},{t:'pts',d:[[S.qsf,S.cb]],c:'#f2c230',r:6.5,ring:1,lab:`Max sand-free ${n0(S.qsf)} bbl/d`})}
+  if(S.op)s.push({t:'pts',d:[[S.op.q,S.op.pwf]],c:'var(--ink)',r:7,ring:1,lab:`Operating ${n0(S.op.q)} bbl/d`});
+  plot($('cNod'),{x:{min:0,max:xm,label:'Liquid rate (bbl/d)',tipLabel:'Rate',tf:n0},y:{min:0,max:ym,label:'Flowing bottomhole pressure (psi)'},s});
+  const sc=w.sc==='Yes',R=[['PI (from well test)',n2(J),'bbl/d/psi'],['AOF',n0(aof),'bbl/d'],['Operating rate',S.op?n0(S.op.q):'No flow','bbl/d'],['Operating FBHP',S.op?n0(S.op.pwf):'–','psi'],['Applied drawdown',n0(S.dd),'psi'],
+    [`CDP (${c})`,sc?'n/a':n0(S.cdp),'psi'],[`Critical BHFP (${c})`,sc?'n/a':n0(S.cb),'psi'],['Max sand-free rate',sc?'n/a':n0(S.qsf),'bbl/d'],['Min THP for sand-free',sc?'n/a':S.thpMin==null?'–':S.thpMin<0?'Any':n0(S.thpMin),'psi'],['Rate headroom',sc||!S.op?'–':n0(S.qsf-S.op.q),'bbl/d']];
+  $('nodT').innerHTML=R.map(([a,b,u])=>`<tr><td>${a}</td><td><b>${b}</b> <span class="note">${u}</span></td></tr>`).join('')}
+
+/* ---------- Monitoring ---------- */
+function bands(H,key='r'){const B=[];let st=null;for(let i=0;i<H.length;i++){const on=H[i][key]>1;if(on&&st==null)st=i;if((!on||i===H.length-1)&&st!=null){const e=on?i:i-1;B.push([H[st].t-12*864e5,H[e].t+12*864e5]);st=null}}return B}
+function rMon(){const w=cur(),H=E.hist(w),c=w.dc,thr=+$('thr').value||20;
+  if(!H.length){$('mkp').innerHTML='<div><span>No monitoring history</span><b>–</b></div>';['cMon','cPI','cDD'].forEach(i=>$(i).innerHTML='');$('monT').innerHTML='';return}
+  const ex=H.filter(r=>r.r>1),sev=H.filter(r=>r.sand>=thr),hit=ex.filter(r=>r.sand>=thr).length,last=H[H.length-1];
+  $('mkp').innerHTML=[['Records',H.length,''],['Latest DD',n0(last.dd),'psi'],[`Latest CDP ${c}`,n0(last.cd),'psi'],['Periods DD > CDP',Math.round(ex.length/H.length*100)+'%',''],[`Sand ≥ ${thr} pptb`,sev.length,'tests'],['Sand when DD > CDP',ex.length?Math.round(hit/ex.length*100)+'%':'–','']].map(([l,v,u])=>`<div><span>${l}</span><b>${v}<em>${u}</em></b></div>`).join('');
+  const t0=H[0].t,t1=H[H.length-1].t,pad=(t1-t0)*0.02||864e5*30,ym=niceMax(Math.max(...H.map(r=>Math.max(r.dd||0,r.c90||0,r.q||0)))*1.05),sm=niceMax(Math.max(10,...H.map(r=>r.sand||0))*1.1);
+  const L=k=>H.map(r=>[r.t,r[k]??null]);
+  plot($('cMon'),{h:400,x:{min:t0-pad,max:t1+pad,time:1,label:'Date'},y:{min:0,max:ym,label:'Drawdown, CDP (psi) · Liquid rate (bbl/d)'},y2:{min:0,max:sm,label:'Sand count (pptb)'},s:[
+    {t:'vb',d:bands(H),c:'var(--bad)',o:.13},
+    {t:'line',d:L('q'),c:'var(--mute)',w:1.2,lab:'Liquid rate',lp:.02,tip:'Liquid rate (bbl/d)',fmt:n0},
+    {t:'line',d:L('c10'),c:CC.P10,w:1.4,dash:'6 4',lab:`CDP P10 (UCS ${n0(w.u10)})`,tip:'CDP P10',fmt:n0},
+    {t:'line',d:L('c50'),c:CC.P50,w:1.4,dash:'6 4',lab:`CDP P50 (UCS ${n0(w.u50)})`,tip:'CDP P50',fmt:n0},
+    {t:'line',d:L('c90'),c:CC.P90,w:1.4,dash:'6 4',lab:`CDP P90 (UCS ${n0(w.u90)})`,tip:'CDP P90',fmt:n0},
+    {t:'line',d:L('dd'),c:'var(--acc)',w:2.4,lab:'Applied drawdown',lp:.35,tip:'Drawdown (psi)',fmt:n0},
+    {t:'pts',d:L('sand'),c:'#e09b1a',r:3.4,y2:1,lab:'Sand count',lp:.5,tip:'Sand (pptb)',fmt:n0},
+    {t:'pts',d:L('wc').map(([t,v])=>[t,v==null?null:v/100*sm]),c:'var(--blue)',r:2,o:.5,y2:1,tip:'Water cut (%)',fmt:v=>n0(v/sm*100)}]});
+  plot($('cPI'),{h:240,x:{min:t0-pad,max:t1+pad,time:1,label:'Date'},y:{min:0,max:niceMax(Math.max(...H.map(r=>r.pi||0))*1.1),label:'PI (bbl/d/psi)'},s:[{t:'bar',d:L('pi'),c:'var(--ok)',tip:'PI',fmt:n2}]});
+  plot($('cDD'),{h:240,x:{min:t0-pad,max:t1+pad,time:1,label:'Date'},y:{min:0,max:niceMax(Math.max(...H.map(r=>Math.max(r.dd||0,r.cd||0)))*1.1),label:'Drawdown (psi)'},s:[{t:'bar',d:L('dd'),c:'#7a2a7d',tip:'Drawdown',fmt:n0},{t:'line',d:L('cd'),c:CC[c],dash:'6 4',lab:`CDP ${c}`,tip:`CDP ${c}`,fmt:n0}]});
+  $('monT').innerHTML=`<thead><tr><th>Date</th><th>Pr</th><th>FBHP</th><th>Rate</th><th>WC %</th><th>Sand</th><th>DD</th><th>CDP ${c}</th><th>DD/CDP</th><th>PI</th></tr></thead><tbody>${H.slice().reverse().map(r=>`<tr${r.r>1?' style="color:var(--bad);font-weight:600"':''}><td>${r.d}</td><td>${n0(r.pr)}</td><td>${n0(r.pwf)}</td><td>${n0(r.q)}</td><td>${r.wc??'–'}</td><td>${n0(r.sand)}</td><td>${n0(r.dd)}</td><td>${n0(r.cd)}</td><td>${n2(r.r)}</td><td>${n2(r.pi)}</td></tr>`).join('')}</tbody>`}
+function parseCSV(t){const L=t.trim().split(/\r?\n/).filter(Boolean);if(!L.length)return[];const h=L[0].toLowerCase().split(/[,;\t]/).map(s=>s.trim());const hasH=h.includes('date');const idx=k=>hasH?h.indexOf(k):['date','pr','pwf','rate','wc','sand'].indexOf(k);
+  const num=v=>v==null||v.trim()===''||!isFinite(+v)?null:+v;
+  return L.slice(hasH?1:0).map(l=>{const c=l.split(/[,;\t]/);return{d:(c[idx('date')]||'').trim(),pr:num(c[idx('pr')]),pwf:num(c[idx('pwf')]),q:num(c[idx('rate')]),wc:num(c[idx('wc')]),sand:num(c[idx('sand')])}}).filter(r=>isFinite(pd(r.d)))}
+
+/* ---------- Prediction ---------- */
+let MOD=null;
+function trainModel(thr){const rows=($('mlScope').value==='field'?W.filter(w=>w.sc!=='Yes').flatMap(w=>E.hist(w)):E.hist(cur())).filter(r=>r.r!=null&&r.sand!=null);
+  if(rows.length<10)return{err:`Need at least 10 records with drawdown and sand count (have ${rows.length}).`};
+  const y=rows.map(r=>r.sand>=thr?1:0),np=y.filter(v=>v).length;if(!np||np===y.length)return{err:'History has only one class of sand outcome at this threshold — adjust the threshold or train on all wells.'};
+  const{X,qm}=ML.feats(rows),m=ML.train(X,y),p=X.map(m.pr),acc=p.filter((v,i)=>(v>=.5)===!!y[i]).length/p.length;
+  return{...m,qm,acc,auc:ML.auc(p,y),n:rows.length,np}}
+function r50(M,wc,q){let a=0,b=5;if(M.pr([a,wc,q])>=.5)return 0;if(M.pr([b,wc,q])<.5)return null;for(let k=0;k<50;k++){const m=(a+b)/2;M.pr([m,wc,q])>=.5?b=m:a=m}return(a+b)/2}
+function expFit(w){const H=E.hist(w).filter(r=>r.pr>0);if(H.length<5)return null;const t0=H[0].t,xs=H.map(r=>(r.t-t0)/(365.25*864e5)),ys=H.map(r=>Math.log(r.pr)),n=xs.length,mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;
+  let sxy=0,sxx=0;for(let i=0;i<n;i++){sxy+=(xs[i]-mx)*(ys[i]-my);sxx+=(xs[i]-mx)**2}const D=-sxy/sxx;return D>0?D:null}
+function forecast(w,M,o){const S=E.state(w),J=S.J,H=E.hist(w),d=new Date(),today=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()),tStart=H.length?Math.max(H[H.length-1].t,today):today,Dx=o.decM==='exp'?expFit(w):null;
+  const out=[];for(let k=0;k<=o.yrs*12;k++){const y=k/12,pr=Math.round(Dx?w.pr*Math.exp(-Dx*y):w.pr-o.dec*y);if(pr<=50)break;const cb=E.cbc(w,pr,w.dc),cdp=E.cdp(w,pr,w.dc),qsf=cb<pr?E.ipr(w,J,pr,cb):0;let pwf;
+    if(o.mode==='pwf')pwf=S.op?Math.min(S.op.pwf,pr):pr;else if(o.mode==='dd')pwf=Math.max(0,pr-(S.dd||0));else if(o.mode==='rate')pwf=E.pwfAt(w,J,pr,S.op?S.op.q:0);else pwf=Math.min(pr,cb);
+    const q=E.ipr(w,J,pr,pwf),dd=pr-pwf,wc=Math.min(98,w.wc+o.wcr*y),r=cdp>0?Math.min(dd/cdp,5):5,p=M&&!M.err?M.pr([r,wc/100,q/M.qm]):null;
+    out.push({t:tStart+y*365.25*864e5,y,pr,cb,cdp,c10:E.cdp(w,pr,'P10'),c90:E.cdp(w,pr,'P90'),qsf,pwf,q,dd,r,wc,p})}return{out,Dx}}
+function rPred(){const w=cur(),thr=+$('thr').value||20;MOD=trainModel(thr);const M=MOD;
+  if(!$('fDec').value||$('fDec').dataset.w!==String(sel)){$('fDec').value=w.decl;$('fDec').dataset.w=sel}
+  if(M.err){$('cML').innerHTML='';$('mlOut').innerHTML=`<p class="note">${esc(M.err)}</p>`}
+  else{const xs=[...Array(101)].map((_,i)=>i*0.025),wcN=w.wc/100,qN=(E.state(w).op?.q??M.qm)/M.qm,rr=r50(M,wcN,qN),H=(($('mlScope').value==='field')?W.flatMap(x=>E.hist(x)):E.hist(w)).filter(r=>r.r!=null&&r.sand!=null),S=E.state(w);
+    const s=[{t:'line',d:xs.map(x=>[x,M.pr([x,wcN,qN])]),c:'var(--acc)',w:2.6,lab:`Current WC ${n0(w.wc)}%`,lp:.75,tip:'P(sand)',fmt:v=>Math.round(v*100)+'%'},
+      {t:'line',d:xs.map(x=>[x,M.pr([x,Math.min(.98,wcN+.25),qN])]),c:'var(--blue)',w:1.6,dash:'6 4',lab:'WC +25 pts',lp:.45,tip:'P(sand), WC+25',fmt:v=>Math.round(v*100)+'%'},
+      {t:'line',d:[[1,0],[1,1]],c:'var(--mute)',w:1,dash:'2 3',lab:'DD = CDP',lp:1},{t:'pts',d:H.map(r=>[Math.min(r.r,2.5),r.sand>=thr?0.98:0.02]),c:'var(--ink)',r:2.6,o:.35}];
+    if(S.ratio!=null&&isFinite(S.ratio))s.push({t:'pts',d:[[Math.min(S.ratio,2.5),M.pr([Math.min(S.ratio,5),wcN,qN])]],c:'var(--acc)',r:7,ring:1,lab:'Now'});
+    plot($('cML'),{h:300,x:{min:0,max:2.5,label:`Applied drawdown / CDP ${w.dc}`,tipLabel:'DD/CDP',tf:n2},y:{min:0,max:1,label:'Probability of sand event'},s});
+    $('mlOut').innerHTML=`<table style="margin-top:10px"><tbody><tr><td>Training records / sand events</td><td><b>${M.n}</b> / ${M.np}</td></tr><tr><td>Accuracy · ROC AUC (in-sample)</td><td><b>${Math.round(M.acc*100)}%</b> · ${n2(M.auc)}</td></tr>
+      <tr><td>Drawdown ratio at 50% sand probability</td><td><b>${rr==null?'> 5':n2(rr)}</b> × CDP${rr!=null&&S.cdp>0?` ≈ ${n0(rr*S.cdp)} psi today`:''}</td></tr><tr><td>Sanding probability now</td><td><b>${S.ratio==null||!isFinite(S.ratio)?'–':Math.round(M.pr([Math.min(S.ratio,5),wcN,qN])*100)+'%'}</b></td></tr>
+      ${M.w.map((v,j)=>`<tr><td>Weight: ${['DD/CDP ratio','Water cut','Rate'][j]} (standardised)</td><td>${v>=0?'+':''}${n2(v)}</td></tr>`).join('')}</tbody></table>
+      <p class="note">A data-driven ratio below 1 means sand appears before the geomechanical CDP; above 1 means the CDP model is conservative for this well. In-sample metrics overstate skill — validate on new tests.</p>`}
+  const F_=forecast(w,M.err?null:M,{mode:$('fMode').value,decM:$('fDecM').value,yrs:+$('fYrs').value||8,dec:+$('fDec').value||0,wcr:+$('fWc').value||0}),fc=F_.out;
+  if(!fc.length){$('cFc').innerHTML='';$('fcT').innerHTML='';$('fcEv').innerHTML='';return}
+  const t0=fc[0].t,t1=fc[fc.length-1].t,ym=niceMax(Math.max(...fc.map(r=>Math.max(r.c90,r.dd)))*1.08),qm=niceMax(Math.max(...fc.map(r=>Math.max(r.qsf,r.q)))*1.1),L=k=>fc.map(r=>[r.t,r[k]]);
+  $('fcNote').textContent=`From ${ymd(t0)} · ${w.dc} case · ${F_.Dx?`exponential D = ${(F_.Dx*100).toFixed(1)}%/yr`:'linear decline'}`;
+  plot($('cFc'),{h:300,x:{min:t0,max:t1,time:1,label:'Date'},y:{min:0,max:ym,label:'Pressure (psi)'},y2:{min:0,max:qm,label:'Rate (bbl/d)'},s:[
+    {t:'vb',d:bands(fc),c:'var(--bad)',o:.13},{t:'line',d:L('cdp'),c:CC[w.dc],w:2.4,lab:`CDP ${w.dc}`,lp:.15,tip:`CDP ${w.dc}`,fmt:n0},
+    {t:'line',d:L('dd'),c:'var(--acc)',w:2.4,lab:'Planned drawdown',lp:.55,tip:'Planned DD',fmt:n0},
+    {t:'line',d:L('qsf'),c:'var(--ok)',w:2,dash:'6 4',y2:1,lab:'Max sand-free rate',lp:.85,tip:'Sand-free rate',fmt:n0},
+    {t:'line',d:L('q'),c:'var(--mute)',w:1.6,y2:1,lab:'Planned rate',lp:.95,tip:'Planned rate',fmt:n0}]});
+  const fx=fc.find(r=>r.r>1),crp=E.crp(w,w.dc),fcr=fc.find(r=>crp!=null&&r.pr<=crp);
+  $('fcEv').innerHTML=`<table style="margin-top:10px"><tbody><tr><td>Planned drawdown first exceeds CDP</td><td><b>${fx?fx.y===0?'Already':ymd(fx.t).slice(0,7):'Not within horizon'}</b></td></tr>
+    <tr><td>Reservoir reaches CRP (${crp==null?'none':n0(crp)+' psi'})</td><td><b>${crp==null?'Never':crp>=w.pr?'Already':fcr?ymd(fcr.t).slice(0,7):'Beyond horizon'}</b></td></tr>
+    <tr><td>Sand-free rate at end of horizon</td><td><b>${n0(fc[fc.length-1].qsf)}</b> bbl/d</td></tr></tbody></table>`;
+  const yr=fc.filter(r=>Math.abs(r.y-Math.round(r.y))<1e-6);
+  $('fcT').innerHTML=`<thead><tr><th>Date</th><th>Pr</th><th>CBHP ${w.dc}</th><th>CDP ${w.dc}</th><th>Planned FBHP</th><th>Planned DD</th><th>DD/CDP</th><th>Planned rate</th><th>Sand-free rate</th><th>WC %</th><th>P(sand)</th></tr></thead><tbody>${yr.map(r=>`<tr${r.r>1?' style="color:var(--bad);font-weight:600"':''}><td>${ymd(r.t).slice(0,7)}</td><td>${n0(r.pr)}</td><td>${n0(r.cb)}</td><td>${n0(r.cdp)}</td><td>${n0(r.pwf)}</td><td>${n0(r.dd)}</td><td>${r.cdp>0?n2(r.r):'∞'}</td><td>${n0(r.q)}</td><td>${n0(r.qsf)}</td><td>${n0(r.wc)}</td><td>${r.p==null?'–':Math.round(r.p*100)+'%'}</td></tr>`).join('')}</tbody>`}
+
+/* ---------- Learn (animations) ---------- */
+const AN={a:{on:!RM,dd:0,dir:1,grains:null},b:{on:!RM,k:0},c:{on:!RM,k:0},last:0,raf:0,ctx:null};
+function animCtx(){const w=cur(),pr=w.pr,u=w[E.key[w.dc]],s=E.stress(w,pr),a=E.alpha(w),i=w.inc,cr='mohr',p={...s,a,i,pf:pr,eta:E.eta(w),nu:w.nu,phi:w.phi,c:coh(u,w.phi),crit:cr},F=far(p),cdp=Math.max(0,pr-cbhp3d(p));
+  const R=rng(7),grains=[];for(let k=0;k<420;k++){const th=R()*Math.PI*2,r=1+Math.sqrt(R())*1.6;grains.push({th,r,s:0.035+R()*0.03,off:0})}
+  return{w,pr,p,F,cdp,grains,ddMax:Math.min(pr*0.95,Math.max(cdp*1.6,300))}}
+function drawA(){const C=AN.ctx;if(!C||!$('aCan'))return;const cv=$('aCan'),W=cv.parentNode.clientWidth,H=Math.min(400,Math.max(300,W*0.5));if(cv.width!==Math.round(W*devicePixelRatio)){cv.width=W*devicePixelRatio;cv.height=H*devicePixelRatio;cv.style.height=H+'px'}
+  const g=cv.getContext('2d');g.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);g.clearRect(0,0,W,H);const ink=cssv('--ink'),mute=cssv('--mute');
+  const dd=AN.a.dd,pw=C.pr-dd,half=W<640?W:W*0.5,cx=half/2,cy=H/2+6,R0=Math.min(half,H-60)*0.2,N=72,ratio=[];let worst={v:-1};
+  for(let k=0;k<N;k++){const th=Math.PI*2*k/N,q=wall(C.F,C.p,pw,th),s=strength(q,C.p,pw),v=s.app/Math.max(1,s.res);ratio.push(v);if(v>worst.v)worst={v,q,th}}
+  const colr=t=>{t=Math.max(0,Math.min(1.2,t))/1.2;const a=[63,154,98],b=[230,170,40],c=[200,55,30],[p,q,s]=t<.55?[a,b,t/.55]:[b,c,(t-.55)/.45];return`rgb(${p.map((x,k)=>Math.round(x+(q[k]-x)*s)).join(',')})`};
+  g.fillStyle='#c9b48a';g.beginPath();g.arc(cx,cy,R0*2.55,0,7);g.fill();
+  for(let k=0;k<N;k++){const a0=Math.PI*2*k/N,a1=a0+Math.PI*2/N+0.01;g.beginPath();g.arc(cx,cy,R0*1.45,a0,a1);g.arc(cx,cy,R0,a1,a0,true);g.closePath();g.fillStyle=colr(ratio[k]);g.fill()}
+  for(const gr of C.grains){const k=Math.floor(((gr.th%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/(2*Math.PI)*N),failed=ratio[k]>=1&&gr.r<1.35;gr.off=failed?Math.min(1,gr.off+0.03):Math.max(0,gr.off-0.05);
+    const r=(gr.r-gr.off*gr.r*0.85)*R0,x=cx+r*Math.cos(gr.th),y=cy+r*Math.sin(gr.th);g.beginPath();g.arc(x,y,gr.s*R0,0,7);g.fillStyle=failed?'#8a5a2b':'#a88b5a';g.globalAlpha=1-gr.off*0.7;g.fill();g.globalAlpha=1}
+  g.fillStyle='#1b3a4b';g.beginPath();g.arc(cx,cy,R0*0.96,0,7);g.fill();g.fillStyle='#fff';g.font='600 13px Schibsted Grotesk, sans-serif';g.textAlign='center';g.fillText(`pw ${n0(pw)} psi`,cx,cy+4);
+  g.fillStyle=ink;g.fillText('Wellbore cross-section — shear load at the wall',cx,16);g.font='12px Schibsted Grotesk, sans-serif';g.fillStyle=mute;g.fillText('green = low load · red = at failure',cx,H-10);
+  if(W>=640){const x0=half+50,x1=W-20,y0=H-40,y1=30,[s1,,s3]=worst.q,e1=s1-pw,e3=s3-pw,f=C.p.phi*D2R,c=C.p.c,smax=Math.max(1,C.pr*2.4),sx=v=>x0+v/smax*(x1-x0),sy=v=>y0-v/smax*(x1-x0);
+    g.strokeStyle=mute;g.lineWidth=1;g.beginPath();g.moveTo(x0,y1);g.lineTo(x0,y0);g.lineTo(x1,y0);g.stroke();g.fillStyle=mute;g.textAlign='center';g.fillText('Effective normal stress σ′ (psi)',(x0+x1)/2,y0+28);g.save();g.translate(x0-34,(y0+y1)/2);g.rotate(-Math.PI/2);g.fillText('Shear stress τ (psi)',0,0);g.restore();
+    for(const t of nice(0,smax,4)){g.fillText(fmt(t),sx(t),y0+14)}
+    g.strokeStyle='#c8371e';g.lineWidth=2.5;g.beginPath();g.moveTo(sx(0),sy(c));g.lineTo(sx(smax),sy(c+smax*Math.tan(f)));g.stroke();g.fillStyle='#c8371e';g.textAlign='left';g.fillText('Mohr–Coulomb envelope',sx(smax*0.45),sy(c+smax*0.45*Math.tan(f))-10);
+    const cc=(e1+e3)/2,rr=(e1-e3)/2,hit=worst.v>=1;g.strokeStyle=hit?'#c8371e':'#2a6f97';g.lineWidth=2.5;g.beginPath();g.arc(sx(cc),y0,Math.abs(sx(cc+rr)-sx(cc)),Math.PI,2*Math.PI);g.stroke();
+    g.fillStyle=hit?'#c8371e':ink;g.font='600 14px Schibsted Grotesk, sans-serif';g.textAlign='left';g.fillText(hit?'Circle touches envelope → shear failure, sand produced':`Load ratio ${n2(worst.v)} · intact`,x0+8,y1+4)}
+  $('aDDv').textContent=`${n0(dd)} (Mohr–Coulomb CDP ${n0(C.cdp)})`}
+function bSeries(){const w=cur();return{w,V:envSeries(w,w.dc,60),mx:niceMax(w.pi*1.05),crp:E.crp(w,w.dc),S:E.state(w)}}
+let BS=null,CS=null;
+function drawB(){if(!BS||!$('bSvg'))return;const{w,V,mx,crp,S}=BS,k=AN.b.k,yrs=k*12,pr=Math.max(30,w.pi-(w.pi-Math.max(crp??w.pi*0.25,w.pi*0.15)*0.85)*k),dd=S.dd??w.pi*0.2,pwf=Math.max(0,pr-dd),cb=E.cbc(w,Math.round(pr),w.dc),cdp=Math.max(0,pr-cb),bad=dd>cdp;
+  plot($('bSvg'),{h:300,x:{min:0,max:mx,label:'Static reservoir pressure (psi)'},y:{min:0,max:mx,label:'FBHP (psi)'},s:[{t:'area',d:V.red,c:'var(--sand)',o:.85},{t:'area',d:V.green,c:'var(--safe)',o:.85},{t:'line',d:[[0,0],[mx,mx]],c:'var(--ink)',w:1.2},
+    {t:'line',d:[[pr,cb],[pr,pr]],c:'#fff',w:4},{t:'pts',d:[[pr,pwf]],c:bad?'var(--bad)':'var(--ink)',r:8,ring:1,lab:bad?'Sanding':'Producing'}]});
+  $('bTxt').textContent=`Pr ${n0(pr)} psi · CDP ${n0(cdp)} psi (white bar) · drawdown held at ${n0(dd)} psi. ${crp!=null&&pr<=crp?'Below the CRP no drawdown is sand-free.':bad?'Depletion has shrunk the CDP below the applied drawdown.':'Still inside the safe window.'}`}
+function drawC(){if(!CS||!$('cSvg'))return;const{w,J,aof,cb,xm,ym,ipr}=CS,k=AN.c.k,thp=Math.max(0,(w.pr-w.gf*w.tvd)*(0.05+0.9*(0.5+0.5*Math.cos(k*Math.PI*2)))),t2={...w,thp},op=E.op(t2,J),bad=op&&op.pwf<cb;
+  plot($('cSvg'),{h:300,x:{min:0,max:xm,label:'Liquid rate (bbl/d)'},y:{min:0,max:ym,label:'FBHP (psi)'},s:[{t:'area',d:[[0,0],[0,cb],[xm,cb],[xm,0]],c:'var(--sand)',o:.18},{t:'line',d:[[0,cb],[xm,cb]],c:'var(--bad)',dash:'6 4',w:1.6,lab:'Sand limit',lp:0},
+    {t:'line',d:ipr,c:'var(--ok)',w:2.4,lab:'IPR',lp:.1},{t:'line',d:[0,.25,.5,.75,1].map(f=>[xm*f,E.vlp(t2,xm*f)]),c:'var(--blue)',w:2.4},op?{t:'pts',d:[[op.q,op.pwf]],c:bad?'var(--bad)':'var(--ink)',r:8,ring:1,lab:`${n0(op.q)} bbl/d`}:{t:'pts',d:[]}]});
+  $('cTxt').textContent=`Choke sets THP ${n0(thp)} psi → ${op?`rate ${n0(op.q)} bbl/d, FBHP ${n0(op.pwf)} psi. ${bad?'Below the sand limit: sand produced.':'Above the sand limit: sand-free.'}`:'well does not flow.'}`}
+function loop(t){AN.raf=0;if(tab()!=='learn')return;if(t-AN.last>60){AN.last=t;
+  if(AN.a.on&&AN.ctx){AN.a.dd+=AN.a.dir*AN.ctx.ddMax/90;if(AN.a.dd>=AN.ctx.ddMax){AN.a.dd=AN.ctx.ddMax;AN.a.dir=-1}if(AN.a.dd<=0){AN.a.dd=0;AN.a.dir=1}if($('aDD'))$('aDD').value=AN.a.dd;drawA()}
+  if(AN.b.on){AN.b.k=(AN.b.k+0.008)%1;drawB()}if(AN.c.on){AN.c.k=(AN.c.k+0.006)%1;drawC()}
+  for(const q of EQS)if(q.on&&q.el.isConnected)q.step()}
+  if(AN.a.on||AN.b.on||AN.c.on||EQS.some(q=>q.on))AN.raf=requestAnimationFrame(loop)}
+function kick(){if(!AN.raf&&(AN.a.on||AN.b.on||AN.c.on||EQS.some(q=>q.on)))AN.raf=requestAnimationFrame(loop)}
+const STEPS=[['Data acquisition','Logs, core, pressures, deviation survey','Gather drilling reports, core tests (UCS, TWC, porosity), petrophysical logs (GR, sonic, density, neutron), pressure surveys and the deviation survey. Keep one standard well-model database with consistent naming (MISE workflow).','inputs'],
+ ['Rock strength from logs','Porosity → friction angle → UCS → cohesion','Compute porosity from density/neutron/sonic, friction angle φ = 57.8 − 105·porosity (Weingarten & Perkins 1995), UCS from a published log correlation (Chang et al. 2006 compile 11 for sandstone) and cohesion c = UCS(1−sinφ)/(2cosφ). Calibrate against core UCS.','cdplog'],
+ ['In-situ stress model','σv, σH, σh, pore pressure, orientation','σv from integrated density, σh from LOT/XLOT, σH from the stress polygon and breakouts, σH azimuth from image logs. Depletion lowers horizontal stresses by the stress-path coefficient × ΔP.','inputs'],
+ ['3D wall stresses','Kirsch solution in borehole coordinates','Far-field stresses are rotated into the borehole frame using inclination and azimuth; tangential, axial and shear stresses at the wall follow the linear poroelastic Kirsch solution, then principal stresses.','learn'],
+ ['Failure criterion','Mogi–Coulomb, Mohr–Coulomb, TWC','Mohr–Coulomb uses σ1 and σ3 only and is conservative; Mogi–Coulomb adds σ2 through octahedral shear stress (Al-Ajmi; Al-Shaaibi et al. 2013). The Willson TWC method scales thick-wall-cylinder strength to the cavity.','envelope'],
+ ['CDP log & envelope','Weak intervals and safe window vs depletion','Solve for the wellbore pressure at failure at every depth (CDP log) and over reservoir pressure (CDP envelope); the CRP is where no drawdown remains.','envelope'],
+ ['Well path & completion','Trajectory, open hole vs sand control','Map CDP across inclination and azimuth to find the most stable path; decide sand control timing from CRP and the decline forecast.','wellpath'],
+ ['Nodal & surveillance','Operate inside the envelope','Combine IPR/VLP with the critical BHFP to set the maximum sand-free rate and choke; track applied drawdown vs CDP and sand counts; retrain the risk model.','monitoring']];
+let stepI=0;
+const LKEY='mise-learn-v1';let LS={ch:0,done:[],qz:{}};try{Object.assign(LS,JSON.parse(localStorage.getItem(LKEY)||'{}'))}catch(e){}
+const lsave=()=>{try{localStorage.setItem(LKEY,JSON.stringify(LS))}catch(e){}};
+const CH=[...document.querySelectorAll('template[data-ch]')].map(t=>({t,title:t.dataset.title,sub:t.dataset.sub}));
+const QZ=[[],
+ [['Sand production starts when…',['Fluid viscosity rises','Near-wellbore rock fails and grains are carried by the flow','The tubing is too small'],1,'Failure of the rock next to the wellbore or perforation, followed by detachment and transport.'],
+  ['Which question does the CDP answer directly?',['How much sand will be produced','The largest drawdown the rock can carry without failing','The reservoir permeability'],1,'CDP is the critical drawdown: produce below it to stay sand-free.']],
+ [['Which mechanism dominates in consolidated sandstones?',['Shear (compressive) failure','Tensile failure','Chemical dissolution'],0,'Stress concentration at the wall drives shear failure; tensile failure matters in very weak sands and high-rate gas wells.'],
+  ['Why does water breakthrough often trigger sanding?',['It raises reservoir pressure','It removes capillary cohesion and can weaken cement','It cools the rock'],1,'Loss of capillary cohesion lets failed grains detach.']],
+ [['Effective stress is…',['Total stress plus pore pressure','Total stress minus α × pore pressure','Pore pressure divided by total stress'],1,'σ′ = σ − αp.'],
+  ['With ν = 0.25 and α = 1, the poroelastic η is…',['0.33','0.67','1.0'],1,'η = α(1−2ν)/(1−ν) = 0.5/0.75 = 0.67.']],
+ [['In a normal-fault regime the stress order is…',['σH > σh > σv','σv > σH > σh','σH > σv > σh'],1,'Normal faulting: vertical stress is largest.'],
+  ['Wellbore breakouts form in the direction of…',['σH','σh','σv'],1,'Breakouts align with σh; σH is at 90° to them.']],
+ [['For a vertical well, the hoop stress at the wall peaks…',['In the σH direction','At 90° from σH','Uniformly around the hole'],1,'σθ max = 3σH − σh − pw at θ = 90° from σH.'],
+  ['Lowering the wellbore pressure pw…',['Lowers σθ and raises σr','Raises σθ and lowers σr','Does not change wall stresses'],1,'The growing difference between σθ and σr drives shear failure.']],
+ [['UCS = 2700 psi and φ = 30° give a cohesion of about…',['780 psi','1350 psi','2700 psi'],0,'c = UCS(1−sinφ)/(2cosφ) = 2700 × 0.5 / 1.732 ≈ 779 psi.'],
+  ['Why must log-based UCS be calibrated?',['Logs measure strength directly','Published correlations scatter widely between fields','Core tests are unreliable'],1,'Chang et al. (2006) show large scatter; local core calibration is essential.']],
+ [['Compared with Mogi–Coulomb, Mohr–Coulomb usually gives…',['A higher CDP','A lower, more conservative CDP','The same CDP'],1,'Mohr–Coulomb ignores σ2, which strengthens rock, so it predicts failure earlier.'],
+  ['In the Willson model the effective strength U is…',['b_f × 1.55 × TWC','UCS ÷ 2','c × tanφ'],0,'U = b_f·1.55·TWC with b_f ≈ 2 for cased and perforated wells.']],
+ [['CDP equals…',['CBHFP − Pr','Pr − CBHFP','Pr ÷ CBHFP'],1,'Critical drawdown = reservoir pressure minus critical flowing pressure.'],
+  ['At the critical reservoir pressure (CRP)…',['CDP is at its maximum','CDP is zero — any drawdown risks sanding','Sand control can be removed'],1,'Below the CRP no drawdown is sand-free.']],
+ [['In a strike-slip regime the favoured direction is usually…',['Vertical','Horizontal along σH','Horizontal along σh'],1,'SPE-226505 found horizontal wells along σH most stable in strike-slip.'],
+  ['The 3D Mogi/Mohr model is derived for…',['Open hole, used as an approximation for perforations','Gravel packs only','Gas wells only'],0,'Perforation-specific modelling is a stated future enhancement in SPE-226505.']],
+ [['The maximum sand-free rate is…',['The AOF','The IPR rate at Pwf = CBHFP','The VLP rate at zero THP'],1,'Read the IPR at the critical flowing pressure.'],
+  ['Below bubble point the simulator uses…',['A straight-line PI','The Vogel relation (composite IPR)','A gas deliverability equation'],1,'Composite IPR: linear above Pb, Vogel below.']],
+ [['A sand count of 50 pptb means…',['50 lb of sand per thousand barrels','50 grams per barrel','50 ppm by volume'],0,'pptb = pounds per thousand barrels.'],
+  ['Sand appearing repeatedly below the computed CDP suggests…',['The model is conservative','Rock is weaker or the stress path is wrong — recalibrate','Sand detectors are broken'],1,'Use surveillance to recalibrate strength and stress path.']],
+ [['The simulator predicts…',['Onset of sanding','Sand volume over time','Grain size of produced sand'],0,'It is an onset model; rate needs erosion and transport models.'],
+  ['Which input most affects CRP timing?',['Tubing ID','Stress-path coefficient','Water cut'],1,'The depletion stress path controls how fast CDP falls.']]];
+function wEff(el){const w=cur(),s=E.stress(w,w.pr);el.innerHTML=`<h5>Try it — effective stress and η</h5><div class="calc">${[['eS','Total stress σ (psi)',Math.round(s.sh)],['eP','Pore pressure p (psi)',w.pr],['eA','Biot α',w.biot],['eN','Poisson ν',w.nu]].map(([i,l,v])=>`<div class="fld"><label for="${i}">${l}</label><input id="${i}" type="number" step="any" value="${v}"></div>`).join('')}</div><div class="outs" id="eOut"></div><p class="note">Pre-filled with σh and Pr of ${esc(w.name)}.</p>`;
+  const go=()=>{const S=+$('eS').value,P=+$('eP').value,A=+$('eA').value,N=+$('eN').value,eta=A*(1-2*N)/(1-N);$('eOut').innerHTML=`<div><span>Effective stress σ′</span><b>${n0(S-A*P)} psi</b></div><div><span>Poroelastic η</span><b>${n2(eta)}</b></div><div><span>σh drop per 100 psi depletion</span><b>${n0(eta*100)} psi</b></div>`};el.querySelectorAll('input').forEach(i=>i.oninput=go);go()}
+function wStress(el){const w=cur(),zmax=Math.round(w.tvd*1.2),zs=[0,zmax];el.innerHTML=`<h5>Your well — ${esc(w.name)}: ${regime(w)}</h5><div class="chart"><svg id="sdSvg"></svg><div class="tip"></div></div><p class="note">Gradients from Well inputs. The current reservoir pressure point shows depletion below the initial pore-pressure line.</p>`;
+  plot($('sdSvg'),{h:280,x:{min:0,max:zmax,label:'Depth (ft TVD)',tipLabel:'Depth',tf:n0},y:{min:0,max:niceMax(w.gv*zmax*1.05),label:'Stress or pressure (psi)'},s:[
+   {t:'line',d:zs.map(z=>[z,w.gv*z]),c:'var(--ink)',w:2,lab:'σv',tip:'σv',fmt:n0},{t:'line',d:zs.map(z=>[z,w.gH*z]),c:'var(--bad)',w:2,lab:'σH',lp:.8,tip:'σH',fmt:n0},{t:'line',d:zs.map(z=>[z,w.gh*z]),c:'var(--blue)',w:2,lab:'σh',lp:.6,tip:'σh',fmt:n0},
+   {t:'line',d:zs.map(z=>[z,w.pi/w.tvd*z]),c:'var(--ok)',w:2,dash:'6 4',lab:'Initial pore pressure',lp:.45,tip:'Pp initial',fmt:n0},{t:'pts',d:[[w.tvd,w.pr]],c:'var(--acc)',r:6,ring:1,lab:'Current Pr'}]})}
+function wKirsch(el){const w=cur(),u=w[E.key[w.dc]],s=E.stress(w,w.pr),p={...s,a:E.alpha(w),i:w.inc,pf:w.pr,eta:E.eta(w),nu:w.nu},F=far(p),cb=E.cbc(w,w.pr,w.dc);
+  const st=(pw,th)=>{const c2=Math.cos(2*th),s2=Math.sin(2*th);return F.xx+F.yy-2*(F.xx-F.yy)*c2-4*F.xy*s2-pw+p.eta*(pw-p.pf)-pw};
+  const ths=[...Array(73)].map((_,k)=>k*5),mid=(w.pr+cb)/2;
+  el.innerHTML=`<h5>Effective hoop stress around the wall of ${esc(w.name)}</h5><div class="chart"><svg id="kSvg"></svg><div class="tip"></div></div><p class="note">θ measured around the hole from the borehole x-axis. As pw falls from Pr to the critical value the whole curve rises; failure starts where it peaks.</p>`;
+  plot($('kSvg'),{h:280,x:{min:0,max:360,label:'Angle around the wall θ (deg)',tipLabel:'θ',tf:n0},y:{min:0,max:niceMax(Math.max(...ths.map(t=>st(cb,t*D2R)))*1.1),label:'σθ − pw (psi)'},s:[
+   {t:'line',d:ths.map(t=>[t,st(w.pr,t*D2R)]),c:'var(--ok)',w:2,lab:`No drawdown (pw ${n0(w.pr)})`,lp:.1,tip:'pw = Pr',fmt:n0},
+   {t:'line',d:ths.map(t=>[t,st(mid,t*D2R)]),c:'var(--warn)',w:2,lab:'Half the CDP',lp:.35,tip:'Half CDP',fmt:n0},
+   {t:'line',d:ths.map(t=>[t,st(cb,t*D2R)]),c:'var(--bad)',w:2.4,lab:`At CBHFP (pw ${n0(cb)})`,lp:.6,tip:'pw = CBHFP',fmt:n0}]})}
+function wStrength(el){const w=cur();el.innerHTML=`<h5>Try it — strength calculator</h5><div class="calc">${[['sU','UCS (psi)',w.u50],['sF','Friction angle φ (deg)',w.phi],['sP','Porosity (v/v)',0.25],['sB','Boost factor b_f',w.bf]].map(([i,l,v])=>`<div class="fld"><label for="${i}">${l}</label><input id="${i}" type="number" step="any" value="${v}"></div>`).join('')}</div><div class="outs" id="sOut"></div>`;
+  const go=()=>{const U=+$('sU').value,f=+$('sF').value,ph=+$('sP').value,b=+$('sB').value,c=coh(U,f),k=2*Math.SQRT2/3;
+    $('sOut').innerHTML=`<div><span>Cohesion c</span><b>${n0(c)} psi</b></div><div><span>Mogi a · b</span><b>${n0(k*c*Math.cos(f*D2R))} · ${n2(k*Math.sin(f*D2R))}</b></div><div><span>TWC ≈ 1.4 × UCS</span><b>${n0(1.4*U)} psi</b></div><div><span>Willson U = b_f·1.55·TWC</span><b>${n0(b*1.55*1.4*U)} psi</b></div><div><span>φ from porosity (W&amp;P)</span><b>${n2(57.8-105*ph)}°</b></div><div><span>UCS Vernik · Eq. 11</span><b>${n0(254*(1-2.7*ph)**2*145.04)} · ${n0(277*Math.exp(-10*ph)*145.04)}</b></div>`};el.querySelectorAll('input').forEach(i=>i.oninput=go);go()}
+function wCrit(el){const w=cur(),u=w[E.key[w.dc]],cd=k=>Math.max(0,w.pr-Math.max(0,E.shear(w,w.pr,u,{crit:k}))),t=E.tensile(w,w.pr,u),rows=[['Mogi–Coulomb (3D)',cd('mogi')],['Mohr–Coulomb (3D)',cd('mohr')],['Willson TWC',cd('willson')],[`Tensile, perforation tip (${esc(w.fluid)})`,t]],mx=Math.max(1,...rows.map(r=>r[1]));
+  el.innerHTML=`<h5>All four criteria on ${esc(w.name)} today (Pr ${n0(w.pr)} psi, ${w.dc} UCS ${n0(u)} psi)</h5>${rows.map(([l,v])=>`<div style="margin:8px 0"><div class="row" style="justify-content:space-between"><span>${l}</span><b>${n0(v)} psi</b></div><div class="bar" style="height:12px"><i style="width:${Math.min(100,v/mx*100)}%;background:${l.startsWith(CRIT[w.crit].split(' ')[0])?'var(--acc)':'var(--mute)'}"></i></div></div>`).join('')}<p class="note">Highlighted: the criterion selected for this well (${esc(CRIT[w.crit])}). A CDP equal to Pr means no failure even at full drawdown.</p>`}
+function wAnimA(el){el.innerHTML=`<div class="hd"><h5 style="margin:0">Animation — stress around the wellbore and the Mohr circle</h5><button class="btn pri" id="aPlay">Pause</button></div><canvas id="aCan" height="380"></canvas><div class="fld" style="margin-top:8px"><label for="aDD">Applied drawdown: <b id="aDDv"></b> psi</label><input type="range" id="aDD" min="0" max="1000" step="1"></div><p class="note">Illustrated with Mohr–Coulomb so the circle and envelope match. Drag the slider to set the drawdown yourself.</p>`;
+  AN.ctx=animCtx();AN.a.dd=Math.min(AN.a.dd,AN.ctx.ddMax);$('aDD').max=Math.round(AN.ctx.ddMax);$('aDD').value=AN.a.dd;$('aPlay').textContent=AN.a.on?'Pause':'Play';
+  $('aPlay').onclick=()=>{AN.a.on=!AN.a.on;$('aPlay').textContent=AN.a.on?'Pause':'Play';kick()};$('aDD').oninput=e=>{AN.a.on=false;$('aPlay').textContent='Play';AN.a.dd=+e.target.value;drawA()};drawA()}
+function wAnimB(el){el.innerHTML=`<div class="hd"><h5 style="margin:0">Animation — depletion shrinks the safe window</h5><button class="btn" id="bPlay">Pause</button></div><div class="chart"><svg id="bSvg"></svg></div><p class="note" id="bTxt"></p>`;
+  BS=bSeries();$('bPlay').textContent=AN.b.on?'Pause':'Play';$('bPlay').onclick=()=>{AN.b.on=!AN.b.on;$('bPlay').textContent=AN.b.on?'Pause':'Play';kick()};drawB()}
+function wAnimC(el){el.innerHTML=`<div class="hd"><h5 style="margin:0">Animation — choke, rate and the sand limit</h5><button class="btn" id="cPlay">Pause</button></div><div class="chart"><svg id="cSvg"></svg></div><p class="note" id="cTxt"></p>`;
+  const w=cur(),J=E.J(w),aof=E.ipr(w,J,w.pr,0);CS={w,J,aof,cb:E.cbc(w,w.pr,w.dc),xm:niceMax(aof*1.05),ym:niceMax(w.pr*1.1),ipr:[...Array(41)].map((_,i)=>[aof*i/40,E.pwfAt(w,J,w.pr,aof*i/40)])};
+  $('cPlay').textContent=AN.c.on?'Pause':'Play';$('cPlay').onclick=()=>{AN.c.on=!AN.c.on;$('cPlay').textContent=AN.c.on?'Pause':'Play';kick()};drawC()}
+function wFlow(el){el.innerHTML=`<h5>The integrated workflow — click a step</h5><div class="steps" id="steps">${STEPS.map((s,i)=>`<button aria-pressed="${i===stepI}" data-i="${i}"><b>${i+1}. ${s[0]}</b><small>${s[1]}</small></button>`).join('')}</div><div style="margin-top:12px"><p style="margin:0">${STEPS[stepI][2]}</p><p class="note"><a href="#${STEPS[stepI][3]}">Open the related tab →</a></p></div>`;
+  el.querySelectorAll('.steps button').forEach(b=>b.onclick=()=>{stepI=+b.dataset.i;wFlow(el)})}
+function wGloss(el){el.innerHTML=`<h5>Glossary</h5><div class="cards">${[['CDP','Critical drawdown pressure: largest Pr − FBHP before the wall fails.'],['CBHFP','Critical bottomhole flowing pressure = Pr − CDP; the red/green boundary.'],['CRP','Critical reservoir pressure: Pr at which CDP reaches zero.'],['UCS','Unconfined compressive strength; UCS = 2c·cosφ/(1 − sinφ).'],['TWC','Thick-wall-cylinder collapse strength; perforation-like lab test.'],['η, stress path','Fall in horizontal stress per psi of depletion; η = α(1−2ν)/(1−ν).'],['Mohr vs Mogi','Mohr–Coulomb ignores σ2 (conservative); Mogi–Coulomb includes it.'],['pptb','Pounds of sand per thousand barrels of fluid.'],['IPR / VLP','Inflow and outflow curves; their intersection is the operating point.']].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('')}</div>`}
+const WID={intro:wIntro,sandPath:wSandPath,stages:wStages,effA:wEffA,etaA:wEtaA,regA:wRegA,kirA:wKirA,rotA:wRotA,mohrU:wMohrU,porA:wPorA,race:wRace,willA:wWillA,tensA:wTensA,pathA:wPathA,vogA:wVogA,logA:wLogA,decA:wDecA,eff:wEff,stressDepth:wStress,kirsch:wKirsch,strength:wStrength,crit:wCrit,animA:wAnimA,animB:wAnimB,animC:wAnimC,workflow:wFlow,glossary:wGloss};
+function mathify(el){if(window.renderMathInElement)try{renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})}catch(e){}}
+window.__kx=()=>{if(tab()==='learn')mathify($('lBody'))};
+function rLearn(){const i=Math.max(0,Math.min(CH.length-1,LS.ch|0));if(!LS.done.includes(i)){LS.done.push(i);lsave()}
+  $('lProg').textContent=`${LS.done.length} of ${CH.length} chapters opened · quiz ${Object.values(LS.qz).filter(v=>v).length} of ${QZ.flat().length} correct`;
+  $('lNav').innerHTML=CH.map((c,k)=>`<button aria-current="${k===i}" data-k="${k}"><span>${k}</span><b>${esc(c.title)}</b><i>${LS.done.includes(k)?'✓':''}</i><small>${esc(c.sub)}</small></button>`).join('');
+  $('lNav').querySelectorAll('button').forEach(b=>b.onclick=()=>{LS.ch=+b.dataset.k;lsave();rLearn();$('lBody').scrollIntoView({block:'start',behavior:RM?'auto':'smooth'})});
+  const B=$('lBody');B.innerHTML='';B.appendChild(CH[i].t.content.cloneNode(true));
+  B.insertAdjacentHTML('beforeend',`${QZ[i].length?'':'<!--'}<div class="quiz"><h4 style="margin-top:0">Check your understanding</h4>${QZ[i].map(([q,o,a,why],j)=>`<fieldset><legend>${j+1}. ${esc(q)}</legend>${o.map((t,k)=>`<label><input type="radio" name="q${i}_${j}" value="${k}">${esc(t)}</label>`).join('')}<p class="fb" id="fb${i}_${j}"></p></fieldset>`).join('')}</div>${QZ[i].length?'':'-->'}
+    <div class="lfoot">${i>0?`<button class="btn" id="lPrev">← ${esc(CH[i-1].title)}</button>`:'<span></span>'}${i<CH.length-1?`<button class="btn pri" id="lNext">${esc(CH[i+1].title)} →</button>`:''}</div>`);
+  QZ[i].forEach(([,,a,why],j)=>B.querySelectorAll(`input[name="q${i}_${j}"]`).forEach(r=>r.onchange=()=>{const ok=+r.value===a;LS.qz[`${i}_${j}`]=ok;lsave();const f=$(`fb${i}_${j}`);f.style.color=ok?'var(--ok)':'var(--bad)';f.textContent=(ok?'Correct. ':'Not quite. ')+why;$('lProg').textContent=`${LS.done.length} of ${CH.length} chapters opened · quiz ${Object.values(LS.qz).filter(v=>v).length} of ${QZ.flat().length} correct`}));
+  const go=d=>{LS.ch=i+d;lsave();rLearn();$('lBody').scrollIntoView({block:'start',behavior:RM?'auto':'smooth'})};if($('lPrev'))$('lPrev').onclick=()=>go(-1);if($('lNext'))$('lNext').onclick=()=>go(1);
+  BS=null;CS=null;AN.ctx=null;EQS=[];B.querySelectorAll('[data-w]').forEach(el=>WID[el.dataset.w]?.(el));mathify(B);kick()}
+
+/* ===== Equation player framework ===== */
+let EQS=[];
+const fmtV=(x,st)=>st<1?(+x).toFixed(Math.min(3,Math.max(0,-Math.floor(Math.log10(st))))):n0(x);
+function EQ(el,c){const v={};c.vars.forEach(([k,,,,,val])=>v[k]=val);const q={c,v,on:!RM,dir:1,el,t:0};q.step=()=>{q.t++;if(c.sweep){const[k,,mn,mx]=c.vars.find(x=>x[0]===c.sweep);let x=v[k]+q.dir*(mx-mn)/(c.frames||90);if(x>=mx){x=mx;q.dir=-1}if(x<=mn){x=mn;q.dir=1}v[k]=x;const i=el.querySelector(`input[data-k="${k}"]`);if(i)i.value=x}eqDraw(q)};EQS.push(q);
+  el.innerHTML=`<div class="hd"><h5 style="margin:0">${c.title}</h5><button class="btn">${q.on?'Pause':'Play'}</button></div>${c.tex?`<div class="eq">$$${c.tex}$$</div>`:''}<div class="eqv"></div><div class="calc" style="margin-top:8px">${c.vars.map(([k,l,mn,mx,st,val,u])=>`<label class="fld"><span style="font-size:13px;color:var(--mute)">${l}: <b data-o="${k}" style="color:var(--ink)"></b>${u?' '+u:''}${k===c.sweep?' <i style="font-style:normal;color:var(--acc)">· animated</i>':''}</span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${val}" data-k="${k}"></label>`).join('')}</div><div class="outs"></div>${c.why?`<p class="note"><b>Why it matters:</b> ${c.why}</p>`:''}`;
+  const b=el.querySelector('.hd .btn');q.btn=b;b.onclick=()=>{q.on=!q.on;b.textContent=q.on?'Pause':'Play';kick()};
+  el.querySelectorAll('input[data-k]').forEach(i=>i.oninput=()=>{q.on=false;b.textContent='Play';v[i.dataset.k]=+i.value;eqDraw(q)});
+  q.box=el.querySelector('.eqv');c.init?.(q.box,v,q);eqDraw(q);return q}
+function eqDraw(q){const c=q.c,v=q.v;q.el.querySelectorAll('[data-o]').forEach(o=>{const d=c.vars.find(x=>x[0]===o.dataset.o);o.textContent=fmtV(v[d[0]],d[4])});c.draw(q.box,v,q);if(c.out)q.el.querySelector('.outs').innerHTML=c.out(v,q).map(([l,x])=>`<div><span>${l}</span><b>${x}</b></div>`).join('')}
+const slot=(box,n=1,h)=>{box.innerHTML=[...Array(n)].map(()=>`<div class="chart"><svg></svg><div class="tip"></div></div>`).join('');return[...box.querySelectorAll('svg')]};
+function wellP(w,pr=w.pr,crit=w.crit==='willson'?'mogi':w.crit){const u=w[E.key[w.dc]],s=E.stress(w,pr);return{...s,a:E.alpha(w),i:w.inc,pf:pr,eta:E.eta(w),nu:w.nu,phi:w.phi,c:coh(u,w.phi),crit}}
+function util(p,pw){const F=far(p);let m=0;for(let k=0;k<48;k++){const s=strength(wall(F,p,pw,Math.PI*k/48),p,pw);m=Math.max(m,s.app/Math.max(1,s.res))}return m}
+
+/* ---- Chapter 0: start-here infographic ---- */
+const CHM=[null,
+ {p:0,learn:'What sand production is, what it costs and the three questions prediction must answer.',eq:String.raw`\text{Sand-free if }\;P_r-P_{wf}<\mathrm{CDP}`,tr:'Animated sand path from formation to tank'},
+ {p:0,learn:'The three stages — failure, detachment, transport — and what triggers each.',eq:String.raw`\text{onset: applied stress}\ \ge\ \text{rock strength}`,tr:'Perforation animation with drawdown and water cut'},
+ {p:1,learn:'Effective stress, the Biot coefficient and how depletion loads the grains.',eq:String.raw`\sigma'=\sigma-\alpha p,\quad \eta=\alpha\frac{1-2\nu}{1-\nu}`,tr:'Load-sharing and stress-path animations'},
+ {p:1,learn:'Vertical and horizontal stresses, how they are measured and the three regimes.',eq:String.raw`\sigma_v=\int_0^z\rho g\,dz`,tr:'Stress cube that changes regime with depth'},
+ {p:1,learn:'Stress concentration at the wall (Kirsch) and the 3D rotation for deviated wells.',eq:String.raw`\sigma_\theta=\sigma_H+\sigma_h-2(\sigma_H-\sigma_h)\cos2\theta-p_w`,tr:'Polar hoop-stress and Mohr-circle animations'},
+ {p:1,learn:'UCS, cohesion, friction angle, TWC and log-based strength.',eq:String.raw`\mathrm{UCS}=\frac{2c\cos\varphi}{1-\sin\varphi}`,tr:'Mohr envelope builder and porosity-strength sweep'},
+ {p:2,learn:'Mohr–Coulomb, Mogi–Coulomb, Willson TWC and tensile criteria compared.',eq:String.raw`\tau_{oct}\ge a+b\,\sigma_{m,2}`,tr:'Utilisation race between criteria'},
+ {p:2,learn:'Turning a criterion into CDP, CBHFP and CRP over depletion.',eq:String.raw`\mathrm{CDP}=P_r-\mathrm{CBHFP}`,tr:'Envelope depletion animation'},
+ {p:2,learn:'How trajectory and stress regime change the CDP; completion options.',eq:String.raw`\mathrm{CDP}=f(i,\alpha,\sigma_v,\sigma_H,\sigma_h)`,tr:'Tilting-well animation'},
+ {p:3,learn:'IPR, VLP and the maximum sand-free rate and choke setting.',eq:String.raw`\frac{q}{q_{max}}=1-0.2\frac{P_{wf}}{P_r}-0.8\Big(\frac{P_{wf}}{P_r}\Big)^2`,tr:'Vogel sweep and choke animation'},
+ {p:3,learn:'Sand monitoring, surveillance against CDP, machine learning and forecasting.',eq:String.raw`p=\frac{1}{1+e^{-z}},\quad P_r(t)=P_{r0}e^{-Dt}`,tr:'Logistic-risk and decline-to-CRP animations'},
+ {p:3,learn:'The full workflow, assumptions and limits of this simulator.',eq:String.raw`\text{data}\to\text{strength}\to\text{stress}\to\text{criterion}\to\mathrm{CDP}`,tr:'Clickable workflow'}];
+const PARTS=[['A','Background','var(--warn)'],['B','Rock mechanics','var(--blue)'],['C','Sand prediction','var(--bad)'],['D','Operations','var(--ok)']];
+let mapSel=1;
+function wIntro(el){const done=LS.done.length,tot=CH.length,qc=Object.values(LS.qz).filter(v=>v).length,qt=QZ.flat().length,ring=(f,col,r)=>`<circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(2*Math.PI*r*f).toFixed(1)} 999" transform="rotate(-90 60 60)"/>`;
+  el.innerHTML=`<div class="ihero"><svg viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Progress">${ring(done/tot,'var(--acc)',52)}${ring(qt?qc/qt:0,'var(--ok)',36)}<text x="60" y="58" text-anchor="middle" font-weight="700" font-size="20" fill="var(--ink)">${done}/${tot}</text><text x="60" y="76" text-anchor="middle" font-size="10" fill="var(--mute)">chapters</text></svg>
+   <div><h4 style="margin-top:0">Objective</h4><p style="margin:0">Give engineers a working understanding of <b>why, when and how hard</b> a well can be produced before the formation fails and sand is produced — and of every equation the simulator uses to answer that, so its results can be trusted, challenged and calibrated.</p><p class="note">Outer ring: chapters opened · inner ring: quiz answers correct (${qc} of ${qt}).</p></div></div>
+   <h4>Learning outcomes — after this module you can</h4><div class="outc">${['Explain the mechanisms and costs of sand production','Build an in-situ stress and rock-strength model from logs and tests','Compute CBHFP, CDP and CRP with Mohr, Mogi, TWC and tensile criteria','Choose trajectory, completion and a sand-free rate and choke','Monitor, recalibrate and forecast sanding risk over field life'].map((t,i)=>`<div><b>${i+1}</b><span>${t}</span></div>`).join('')}</div>
+   <h4>Course outline — click a chapter</h4><div class="cmap">${PARTS.map(([L,n,col],pi)=>`<div class="part" style="--pc:${col}"><div class="ph"><b>Part ${L}</b> ${n}</div>${CHM.map((m,i)=>m&&m.p===pi?`<button data-c="${i}" aria-pressed="${i===mapSel}"><span>${i}</span>${esc(CH[i].title)}${LS.done.includes(i)?' <i>✓</i>':''}</button>`:'').join('')}</div>${pi<3?'<div class="flow" aria-hidden="true"></div>':''}`).join('')}</div>
+   <div class="mapd" id="mapD"></div>
+   <h4>Overview — how the theory flows through the simulator</h4><div id="pipe"></div>`;
+  const det=()=>{const m=CHM[mapSel],[L,n,col]=PARTS[m.p];$('mapD').innerHTML=`<div style="border-left:6px solid ${col};padding-left:14px"><span class="note" style="margin:0">Part ${L} · ${n} · Chapter ${mapSel}</span><h4 style="margin:2px 0 6px">${esc(CH[mapSel].title)}</h4><p style="margin:0">${m.learn}</p><div class="eq">$$${m.eq}$$</div><p class="note" style="margin-top:0"><b>Interactive:</b> ${m.tr}</p><button class="btn pri" id="mapGo">Open chapter ${mapSel} →</button></div>`;mathify($('mapD'));$('mapGo').onclick=()=>{LS.ch=mapSel;lsave();rLearn();$('lBody').scrollIntoView({block:'start'})}};
+  el.querySelectorAll('.cmap button').forEach(b=>b.onclick=()=>{mapSel=+b.dataset.c;el.querySelectorAll('.cmap button').forEach(x=>x.setAttribute('aria-pressed',x===b));det()});det();
+  const st=[['Data','Logs · core · pressures','inputs'],['Rock strength','UCS · c · φ · TWC','cdplog'],['In-situ stress','σv · σH · σh · Pp','inputs'],['Wall stresses','Kirsch · 3D rotation','learn'],['Criterion','Mogi · Mohr · TWC','envelope'],['CDP · CRP','Envelope · log','envelope'],['Operate','Path · nodal · rate','nodal'],['Monitor','Sand · ML · forecast','monitoring']];
+  const W=1000,H=150,xs=st.map((_,i)=>80+i*(W-160)/(st.length-1));
+  $('pipe').innerHTML=`<div class="scroll"><svg viewBox="0 0 ${W} ${H}" style="min-width:700px;width:100%" role="img" aria-label="Simulator pipeline"><path id="pp" d="M${xs[0]} 60 L${xs[xs.length-1]} 60" stroke="var(--line)" stroke-width="8" stroke-linecap="round"/>
+   ${RM?'':[0,1,2,3,4].map(k=>`<circle r="6" fill="var(--acc)"><animateMotion dur="7s" begin="${k*1.4}s" repeatCount="indefinite" path="M${xs[0]} 60 L${xs[xs.length-1]} 60"/></circle>`).join('')}
+   ${st.map(([a,b,t],i)=>`<a href="#${t}"><circle cx="${xs[i]}" cy="60" r="24" fill="var(--panel)" stroke="${PARTS[Math.min(3,Math.floor(i/2))][2]}" stroke-width="4"/><text x="${xs[i]}" y="66" text-anchor="middle" font-weight="700" font-size="16" fill="var(--ink)">${i+1}</text><text x="${xs[i]}" y="106" text-anchor="middle" font-weight="600" font-size="14" fill="var(--ink)">${a}</text><text x="${xs[i]}" y="124" text-anchor="middle" font-size="12" fill="var(--mute)">${b}</text></a>`).join('')}</svg></div><p class="note">Click a stage to open the tab where it is calculated. Dots show data flowing from inputs to decisions.</p>`}
+
+/* ---- Chapter 1: sand path ---- */
+function wSandPath(el){const P=[[300,258],[132,252],[120,244],[120,36],[236,36],[252,36],[452,36],[470,52],[610,52],[648,78]],L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const TL=L[L.length-1],sPerf=L[2]/TL;
+  const at=s=>{const d=s*TL;let i=1;while(i<L.length-1&&L[i]<d)i++;const f=(d-L[i-1])/(L[i]-L[i-1]);return[P[i-1][0]+(P[i][0]-P[i-1][0])*f,P[i-1][1]+(P[i][1]-P[i-1][1])*f]};
+  const R=rng(3),parts=[...Array(46)].map(()=>({s:R(),o:(R()-.5)*7,sp:.0025+R()*.003}));
+  const HS=[[120,250,'Near-wellbore rock','Rock fails when drawdown exceeds the CDP; the cavity grows and feeds sand into the well.'],[120,140,'Tubing','Sand fill reduces flow area and can bridge, stopping production until a cleanout.'],[244,36,'Wellhead & choke','Highest velocity: chokes, valves and bends erode fastest — a safety risk in gas wells.'],[470,50,'Separator','Sand settles, reducing capacity and plugging dumps and instruments.'],[640,70,'Tank & disposal','Sand has to be cleaned out and disposed of as oily waste.']];
+  el.innerHTML=`<div class="hd"><h5 style="margin:0">Animation — where produced sand does damage</h5><div class="row"><label class="row" style="font-size:14px"><input type="checkbox" id="spSc"> Sand screen installed</label><button class="btn" id="spP">${RM?'Play':'Pause'}</button></div></div>
+   <svg viewBox="0 0 700 290" style="width:100%" id="spSvg" role="img" aria-label="Sand path from reservoir to tank"><rect x="0" y="0" width="700" height="290" fill="var(--panel)"/><rect x="0" y="80" width="700" height="150" fill="#c9b48a" opacity=".25"/><rect x="0" y="230" width="700" height="50" fill="#c9b48a"/><text x="690" y="270" text-anchor="end" font-size="12" fill="#5a4630">Reservoir sand</text>
+   <line x1="120" y1="30" x2="120" y2="272" stroke="var(--mute)" stroke-width="14"/><line x1="120" y1="30" x2="120" y2="272" stroke="var(--panel)" stroke-width="8"/>${[240,250,260].map(y=>`<line x1="127" y1="${y}" x2="150" y2="${y}" stroke="var(--ink)" stroke-width="3"/>`).join('')}
+   <rect id="spScr" x="124" y="234" width="8" height="34" fill="url(#hatch)" opacity="0"/><defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0" stroke="var(--blue)" stroke-width="1.5"/></pattern></defs>
+   <rect x="100" y="18" width="40" height="22" rx="3" fill="var(--mute)"/><path d="M140 36H452" stroke="var(--mute)" stroke-width="8"/><polygon points="236,28 252,36 236,44" fill="var(--bad)"/><ellipse cx="470" cy="46" rx="34" ry="20" fill="none" stroke="var(--mute)" stroke-width="5"/><path d="M504 52H610" stroke="var(--mute)" stroke-width="6"/><rect x="610" y="50" width="60" height="44" rx="4" fill="none" stroke="var(--mute)" stroke-width="5"/>
+   <g id="spG"></g>${HS.map(([x,y],i)=>`<g class="hs" data-i="${i}" tabindex="0" role="button" style="cursor:pointer"><circle cx="${x+22}" cy="${y-18}" r="12" fill="var(--acc)"/><text x="${x+22}" y="${y-14}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${i+1}</text></g>`).join('')}</svg><div id="spInfo" class="key" style="margin-top:8px"></div>`;
+  const info=i=>{$('spInfo').innerHTML=`<b>${i+1}. ${HS[i][2]}</b> — ${HS[i][3]}`};info(0);el.querySelectorAll('.hs').forEach(g=>{g.onclick=()=>info(+g.dataset.i);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')info(+g.dataset.i)}});
+  const q={on:!RM,el,step:()=>{const sc=$('spSc')?.checked;$('spScr').setAttribute('opacity',sc?1:0);$('spG').innerHTML=parts.map(p=>{p.s+=p.sp;if(sc&&p.s>sPerf-0.005)p.s=Math.random()*sPerf*0.7;if(p.s>1)p.s=0;const[x,y]=at(p.s);return`<circle cx="${(x+(p.s<sPerf?0:p.o*0.4)).toFixed(1)}" cy="${(y+p.o).toFixed(1)}" r="3.2" fill="#8a5a2b"/>`}).join('')}};
+  EQS.push(q);$('spP').onclick=()=>{q.on=!q.on;$('spP').textContent=q.on?'Pause':'Play';kick()};$('spSc').onchange=q.step;q.step()}
+
+/* ---- Chapter 2: three stages ---- */
+function wStages(el){const R=rng(17),G=[];for(let k=0;k<170;k++){const side=R()<.5?-1:1,d=R()*70,x=40+R()*600;G.push({x,d,side,o:R(),sp:.6+R()*.8})}
+  EQ(el,{title:'Animation — failure, detachment and transport at a perforation',vars:[['r','Drawdown / CDP',0.3,1.7,0.01,0.6,''],['wc','Water cut',0,90,1,20,'%'],['q','Flow rate',0,100,1,60,'%']],sweep:'r',frames:140,
+   why:'Failure alone does not mean sand at surface: grains must also detach (helped by water) and be lifted by the flow. That is why sanding often starts at water breakthrough or after a bean-up.',
+   init:b=>{b.innerHTML=`<svg viewBox="0 0 700 250" style="width:100%" role="img" aria-label="Perforation tunnel"><rect width="700" height="250" fill="#c9b48a" opacity=".35"/><rect x="0" y="105" width="660" height="40" rx="20" fill="#1b3a4b"/><text x="10" y="130" font-size="12" fill="#fff">← to wellbore</text><g id="stG"></g><rect id="stBand1" x="0" y="0" width="660" height="0" fill="var(--bad)" opacity=".18"/><rect id="stBand2" x="0" y="145" width="660" height="0" fill="var(--bad)" opacity=".18"/></svg><div class="row" id="stTags" style="margin-top:6px"></div>`},
+   draw:(b,v,q)=>{const t=q?q.t:0,band=v.r>1?Math.min(60,(v.r-1)*80):0,det=v.r>1&&(v.wc>40||v.r>1.3),tr=v.q>35;
+     b.querySelector('#stBand1').setAttribute('y',105-band);b.querySelector('#stBand1').setAttribute('height',band);b.querySelector('#stBand2').setAttribute('height',band);
+     b.querySelector('#stG').innerHTML=G.map(g=>{const failed=g.d<band;let x=g.x,y=g.side<0?105-g.d-5:145+g.d+5,col=failed?'#8a3b1f':'#a88b5a';
+       if(failed&&det){const ph=((t*0.006*g.sp+g.o)%1);if(tr){x=g.x*(1-ph);y=125+(y-125)*Math.max(0,1-ph*6)}else{const s=Math.min(1,ph*4);y=y+(140-y)*s;x=g.x-12*s}col='#5a2a10'}
+       return`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${col}"/>`}).join('');
+     b.querySelector('#stTags').innerHTML=[['1 · Failure',v.r>1],['2 · Detachment',det],['3 · Transport to surface',det&&tr]].map(([n,on])=>`<span class="pill" style="background:${on?'var(--bad)':'var(--line)'};color:${on?'#fff':'var(--mute)'}">${n}</span>`).join('')},
+   out:v=>[['Rock state',v.r>1?'Failed band':'Intact'],['Grains',v.r>1&&(v.wc>40||v.r>1.3)?'Detaching':'Held'],['At surface',v.r>1&&(v.wc>40||v.r>1.3)&&v.q>35?'Sand produced':'None']]})}
+
+/* ---- Chapter 3 ---- */
+function wEffA(el){const w=cur(),sv=Math.round(w.gv*w.tvd);
+  EQ(el,{title:'Animation — who carries the overburden?',tex:String.raw`\sigma'=\sigma-\alpha\,p`,vars:[['p','Pore pressure p',Math.round(w.pi*0.2),Math.round(w.pi),1,Math.round(w.pi),'psi'],['a','Biot α',0.5,1,0.01,w.biot,'']],sweep:'p',
+   why:'Depletion lowers p, so the grains must carry more of the same overburden. Higher effective stress is the main reason sanding often starts late in field life.',
+   init:b=>{b.innerHTML=`<div id="efBar" style="display:flex;height:44px;border-radius:8px;overflow:hidden;font-size:13px;font-weight:600;color:#fff"></div><div class="chart" style="margin-top:10px"><svg></svg><div class="tip"></div></div>`},
+   draw:(b,v)=>{const se=sv-v.a*v.p,fp=v.a*v.p/sv*100;b.querySelector('#efBar').innerHTML=`<div style="width:${fp}%;background:var(--blue);display:grid;place-items:center">fluid α·p ${n0(v.a*v.p)}</div><div style="flex:1;background:#8a5a2b;display:grid;place-items:center">grains σ′ ${n0(se)}</div>`;
+     plot(b.querySelector('svg'),{h:220,x:{min:0,max:w.pi,label:'Pore pressure p (psi)'},y:{min:0,max:niceMax(sv),label:'Effective vertical stress (psi)'},s:[{t:'line',d:[[0,sv],[w.pi,sv-v.a*w.pi]],c:'#8a5a2b',w:2.4,lab:`σ′ = ${n0(sv)} − ${v.a.toFixed(2)}·p`,lp:.3},{t:'pts',d:[[v.p,se]],c:'var(--acc)',r:7,ring:1,lab:`σ′ ${n0(se)} psi`}]})},
+   out:v=>[['Total σv',n0(sv)+' psi'],['Effective σ′',n0(sv-v.a*v.p)+' psi'],['Share on grains',Math.round((1-v.a*v.p/sv)*100)+'%']]})}
+function wEtaA(el){const w=cur();
+  EQ(el,{title:'Animation — how fast horizontal stress falls with depletion',tex:String.raw`\Delta\sigma_h=\eta\,\Delta P,\qquad \eta=\alpha\frac{1-2\nu}{1-\nu}`,vars:[['nu','Poisson ν',0.1,0.45,0.005,w.nu,''],['a','Biot α',0.5,1,0.01,w.biot,''],['dp','Depletion ΔP',0,1500,10,500,'psi']],sweep:'nu',
+   why:'η decides how quickly the stresses around the well relax as the reservoir depletes, so it shapes the CDP envelope and the date the CRP is reached.',
+   draw:(b,v)=>{const eta=v.a*(1-2*v.nu)/(1-v.nu);const[s]=b._s||(b._s=slot(b));plot(s,{h:240,x:{min:0,max:1500,label:'Depletion ΔP (psi)'},y:{min:0,max:1500,label:'Change (psi)'},s:[{t:'line',d:[[0,0],[1500,1500]],c:'var(--mute)',dash:'4 4',w:1.2,lab:'Δp (pore pressure)',lp:.8},{t:'line',d:[[0,0],[1500,eta*1500]],c:'var(--blue)',w:2.6,lab:`Δσh = ${eta.toFixed(2)}·ΔP`,lp:.95},{t:'line',d:[[v.dp,eta*v.dp],[v.dp,v.dp]],c:'#8a5a2b',w:4,lab:'rise in effective σh',lp:1},{t:'pts',d:[[v.dp,eta*v.dp]],c:'var(--acc)',r:6,ring:1}]})},
+   out:v=>{const eta=v.a*(1-2*v.nu)/(1-v.nu);return[['η',eta.toFixed(3)],['Δσh total',n0(eta*v.dp)+' psi'],['Δσh effective',n0((v.a-eta)*v.dp)+' psi']]}})}
+
+/* ---- Chapter 4 ---- */
+function wRegA(el){const w=cur(),zmax=Math.round(w.tvd*1.4);
+  EQ(el,{title:'Animation — the stress cube and the stress regime',tex:String.raw`\sigma_v=\int_0^z\rho\,g\,dz\approx g_v z,\qquad \sigma_H=g_H z,\quad \sigma_h=g_h z`,vars:[['z','Depth z',200,zmax,10,w.tvd,'ft'],['gv','σv gradient',0.7,1.1,0.005,w.gv,'psi/ft'],['gH','σH gradient',0.6,1.1,0.005,w.gH,'psi/ft'],['gh','σh gradient',0.5,1,0.005,w.gh,'psi/ft']],sweep:'z',
+   why:'Which stress is largest decides the regime, and the regime decides which well direction is most stable — the basis of well-path optimisation.',
+   init:b=>{b.innerHTML=`<div class="grid g2e" style="align-items:center"><svg viewBox="0 0 320 260" style="width:100%;max-width:360px" id="cube" role="img" aria-label="Stress cube"></svg><div class="chart"><svg id="cubeP"></svg><div class="tip"></div></div></div>`},
+   draw:(b,v)=>{const sv=v.gv*v.z,sH=v.gH*v.z,sh=v.gh*v.z,mx=Math.max(v.gv,v.gH,v.gh)*zmax,Lr=s=>18+70*s/mx,reg=regime({gv:v.gv,gH:v.gH,gh:v.gh});
+     const ar=(x1,y1,x2,y2,c,l,lx,ly)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="5" marker-end="url(#ah${c.replace(/\W/g,'')})"/><text x="${lx}" y="${ly}" font-size="13" font-weight="700" fill="${c}">${l}</text>`;
+     const cx=160,cy=140,mk=c=>`<marker id="ah${c.replace(/\W/g,'')}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+     b.querySelector('#cube').innerHTML=`<defs>${['#151412','#c8371e','#2a6f97'].map(mk).join('')}</defs><polygon points="${cx-50},${cy-20} ${cx+30},${cy-20} ${cx+60},${cy-50} ${cx-20},${cy-50}" fill="#d8c59c"/><polygon points="${cx-50},${cy-20} ${cx+30},${cy-20} ${cx+30},${cy+60} ${cx-50},${cy+60}" fill="#c9b48a"/><polygon points="${cx+30},${cy-20} ${cx+60},${cy-50} ${cx+60},${cy+30} ${cx+30},${cy+60}" fill="#b49c6c"/>
+      ${ar(cx-5,cy-50-Lr(sv),cx-5,cy-55,'#151412','σv '+n0(sv),cx+4,cy-60-Lr(sv)/2)}${ar(cx-50-Lr(sh),cy+20,cx-54,cy+20,'#2a6f97','σh '+n0(sh),cx-50-Lr(sh),cy+44)}${ar(cx+60+Lr(sH)*0.7,cy-30+Lr(sH)*0.7*-0.6+40,cx+62,cy+5,'#c8371e','σH '+n0(sH),cx+70,cy+62)}<text x="160" y="250" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${reg}</text>`;
+     plot(b.querySelector('#cubeP'),{h:240,x:{min:0,max:zmax,label:'Depth (ft)'},y:{min:0,max:niceMax(mx),label:'Stress (psi)'},s:[{t:'line',d:[[0,0],[zmax,v.gv*zmax]],c:'var(--ink)',w:2,lab:'σv',lp:.95},{t:'line',d:[[0,0],[zmax,v.gH*zmax]],c:'var(--bad)',w:2,lab:'σH',lp:.85},{t:'line',d:[[0,0],[zmax,v.gh*zmax]],c:'var(--blue)',w:2,lab:'σh',lp:.75},{t:'line',d:[[v.z,0],[v.z,mx]],c:'var(--acc)',dash:'3 3',w:1.5}]})},
+   out:v=>[['σv',n0(v.gv*v.z)+' psi'],['σH',n0(v.gH*v.z)+' psi'],['σh',n0(v.gh*v.z)+' psi'],['Regime',regime({gv:v.gv,gH:v.gH,gh:v.gh}).split(' (')[0]]]})}
+
+/* ---- Chapter 5 ---- */
+function wKirA(el){const w=cur(),s=E.stress(w,w.pr),sh=s.sh;
+  EQ(el,{title:'Animation — hoop stress around a vertical well as drawdown rises',tex:String.raw`\sigma_\theta-p_w=\sigma_H+\sigma_h-2(\sigma_H-\sigma_h)\cos2\theta-2p_w`,vars:[['dd','Drawdown Pr − pw',0,Math.round(w.pr*0.9),5,0,'psi'],['K','σH / σh',1,1.6,0.01,+(s.sH/sh).toFixed(2),'']],sweep:'dd',
+   why:'The effective hoop stress peaks at 90° from σH and grows by 2 psi for every psi of drawdown — this peak is where breakouts and sand failure start.',
+   init:b=>{b.innerHTML=`<div class="grid g2e" style="align-items:center"><svg viewBox="-160 -160 320 320" style="width:100%;max-width:340px;justify-self:center" id="kp" role="img" aria-label="Polar hoop stress"></svg><div class="chart"><svg id="kc"></svg><div class="tip"></div></div></div>`},
+   draw:(b,v)=>{const sH=v.K*sh,pw=w.pr-v.dd,f=th=>sH+sh-2*(sH-sh)*Math.cos(2*th)-2*pw,vmax=Math.max(500,3*v.K*sh-sh-2*w.pr*0.1),sc=100/vmax,R0=34,pts=[...Array(121)].map((_,k)=>{const th=2*Math.PI*k/120,r=R0+Math.max(0,f(th))*sc;return[r*Math.cos(th),-r*Math.sin(th)]});
+     b.querySelector('#kp').innerHTML=`<defs><marker id="kah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c8371e"/></marker></defs><circle r="${R0+100}" fill="none" stroke="var(--line)" stroke-dasharray="3 4"/><path d="M${pts.map(p=>p.map(x=>x.toFixed(1)).join(' ')).join('L')}Z" fill="color-mix(in srgb,var(--bad) 22%,transparent)" stroke="var(--bad)" stroke-width="2.5"/><circle r="${R0}" fill="#1b3a4b"/><text y="4" text-anchor="middle" font-size="11" fill="#fff">pw ${n0(pw)}</text>
+      <line x1="-159" y1="0" x2="-${R0+104}" y2="0" stroke="#c8371e" stroke-width="4" marker-end="url(#kah)"/><line x1="159" y1="0" x2="${R0+104}" y2="0" stroke="#c8371e" stroke-width="4" marker-end="url(#kah)"/><text x="-158" y="-10" font-size="13" font-weight="700" fill="#c8371e">σH</text><text x="158" y="-10" text-anchor="end" font-size="13" font-weight="700" fill="#c8371e">σH</text><text x="0" y="-150" text-anchor="middle" font-size="12" fill="var(--mute)">θ = 90° · peak</text>
+      <circle cx="0" cy="${-(R0+Math.max(0,f(Math.PI/2))*sc)}" r="5" fill="var(--acc)"/><circle cx="0" cy="${R0+Math.max(0,f(Math.PI/2))*sc}" r="5" fill="var(--acc)"/>`;
+     const th=[...Array(73)].map((_,k)=>k*5);plot(b.querySelector('#kc'),{h:240,x:{min:0,max:360,label:'θ from σH (deg)'},y:{min:0,max:niceMax(vmax),label:'σθ − pw (psi)'},s:[{t:'line',d:th.map(t=>[t,f(t*D2R)]),c:'var(--bad)',w:2.4,lab:'Effective hoop stress',lp:.25},{t:'line',d:[[0,0],[360,0]],c:'var(--blue)',w:2,lab:'Effective radial stress σr − pw = 0',lp:.6}]})},
+   out:v=>{const sH=v.K*sh,pw=w.pr-v.dd;return[['Peak σθ − pw (90°)',n0(3*sH-sh-2*pw)+' psi'],['Minimum (0°)',n0(3*sh-sH-2*pw)+' psi'],['Gap to σr − pw',n0(3*sH-sh-2*pw)+' psi']]}})}
+function wRotA(el){const w=cur(),s=E.stress(w,w.pr);
+  EQ(el,{title:'Animation — rotating the stresses into a deviated borehole',tex:String.raw`\sigma_{xx}=(\sigma_H\cos^2\alpha+\sigma_h\sin^2\alpha)\cos^2 i+\sigma_v\sin^2 i,\quad \sigma_{zz}=(\sigma_H\cos^2\alpha+\sigma_h\sin^2\alpha)\sin^2 i+\sigma_v\cos^2 i`,vars:[['i','Inclination i',0,90,1,0,'deg'],['a','Azimuth from σH α',0,90,1,0,'deg']],sweep:'i',frames:120,
+   why:'Tilting the well swaps which stresses act across the hole. That changes the stress concentration — and the CDP — without changing the rock at all.',
+   init:b=>{b.innerHTML=`<div class="grid" style="grid-template-columns:minmax(0,140px) minmax(0,1fr);align-items:center"><svg viewBox="0 0 140 200" style="width:100%" id="rw" role="img" aria-label="Well inclination"></svg><div class="chart"><svg id="rc"></svg><div class="tip"></div></div></div>`},
+   draw:(b,v)=>{const F=k=>far({...s,a:v.a,i:k}),I=[...Array(46)].map((_,k)=>k*2),r=v.i*D2R;
+     b.querySelector('#rw').innerHTML=`<rect x="0" y="0" width="140" height="30" fill="#d8c59c"/><rect x="0" y="30" width="140" height="170" fill="#c9b48a" opacity=".4"/><line x1="40" y1="10" x2="${40+150*Math.sin(r)}" y2="${10+150*Math.cos(r)}" stroke="#1b3a4b" stroke-width="10" stroke-linecap="round"/><text x="70" y="195" text-anchor="middle" font-size="12" fill="var(--ink)">i = ${Math.round(v.i)}°</text>`;
+     plot(b.querySelector('#rc'),{h:240,x:{min:0,max:90,label:'Inclination (deg)'},y:{min:0,max:niceMax(Math.max(s.sv,s.sH)*1.05),label:'Stress in borehole frame (psi)'},s:[['xx','σxx','var(--bad)'],['yy','σyy','var(--blue)'],['zz','σzz (axial)','var(--ink)']].map(([k,l,c],j)=>({t:'line',d:I.map(i=>[i,F(i)[k]]),c,w:2,lab:l,lp:.2+j*.3})).concat([{t:'line',d:[[v.i,0],[v.i,s.sv*1.05]],c:'var(--acc)',dash:'3 3',w:1.5}])})},
+   out:v=>{const F=far({...s,a:v.a,i:v.i});return[['σxx',n0(F.xx)],['σyy',n0(F.yy)],['σzz',n0(F.zz)],['τxz',n0(F.xz)]]}})}
+
+/* ---- Chapter 6 ---- */
+function wMohrU(el){const w=cur();
+  EQ(el,{title:'Animation — one envelope, one UCS',tex:String.raw`\tau=c+\sigma'\tan\varphi\quad\Rightarrow\quad \mathrm{UCS}=\frac{2c\cos\varphi}{1-\sin\varphi}`,vars:[['phi','Friction angle φ',15,45,0.5,w.phi,'deg'],['c','Cohesion c',100,1500,10,Math.round(coh(w.u50,w.phi)),'psi']],sweep:'phi',
+   why:'A uniaxial test is a Mohr circle from 0 to UCS that just touches the failure line. Knowing c and φ gives UCS, and vice-versa — which is how log-based φ and UCS become a full failure envelope.',
+   init:b=>{b.innerHTML=`<svg viewBox="0 0 640 260" style="width:100%" id="mu" role="img" aria-label="Mohr circle and envelope"></svg>`},
+   draw:(b,v)=>{const f=v.phi*D2R,U=2*v.c*Math.cos(f)/(1-Math.sin(f)),smax=Math.max(12000,U*1.3),x0=50,y0=225,k=560/smax,X=s=>x0+s*k,Y=t=>y0-t*k;
+     b.querySelector('#mu').innerHTML=`<line x1="${x0}" y1="${y0}" x2="620" y2="${y0}" stroke="var(--mute)"/><line x1="${x0}" y1="${y0}" x2="${x0}" y2="10" stroke="var(--mute)"/><text x="620" y="${y0+18}" text-anchor="end" font-size="12" fill="var(--mute)">σ′ (psi)</text><text x="${x0+6}" y="20" font-size="12" fill="var(--mute)">τ</text>
+      <line x1="${X(0)}" y1="${Y(v.c)}" x2="${X(smax)}" y2="${Y(v.c+smax*Math.tan(f))}" stroke="var(--bad)" stroke-width="2.5"/><text x="${X(smax*0.55)}" y="${Y(v.c+smax*0.55*Math.tan(f))-8}" font-size="12" fill="var(--bad)" font-weight="600">τ = c + σ′ tan φ</text>
+      <path d="M${X(0)} ${y0} A ${(U/2*k).toFixed(1)} ${(U/2*k).toFixed(1)} 0 0 1 ${X(U)} ${y0}" fill="color-mix(in srgb,var(--blue) 15%,transparent)" stroke="var(--blue)" stroke-width="2.5"/><circle cx="${X(0)}" cy="${Y(v.c)}" r="5" fill="var(--bad)"/><text x="${X(0)+8}" y="${Y(v.c)+16}" font-size="12" fill="var(--ink)">c</text><circle cx="${X(U)}" cy="${y0}" r="5" fill="var(--blue)"/><text x="${X(U)}" y="${y0+18}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--blue)">UCS ${n0(U)}</text>`},
+   out:v=>{const f=v.phi*D2R;return[['UCS',n0(2*v.c*Math.cos(f)/(1-Math.sin(f)))+' psi'],['tan φ',Math.tan(f).toFixed(3)],['Mogi a',n0(2*Math.SQRT2/3*v.c*Math.cos(f))+' psi']]}})}
+function wPorA(el){const ps=[...Array(41)].map((_,k)=>0.02+k*0.0085);
+  EQ(el,{title:'Animation — porosity controls strength',tex:String.raw`\varphi=57.8-105\,\phi,\qquad \mathrm{UCS}_{Vernik}=254(1-2.7\phi)^2\ \text{MPa}`,vars:[['ph','Porosity φ',0.03,0.36,0.005,0.25,'v/v']],sweep:'ph',
+   why:'The CDP log runs these correlations at every depth, which is how weak, porous sands stand out as sanding-prone intervals. Calibrate to core before trusting the absolute values.',
+   draw:(b,v)=>{const[s]=b._s||(b._s=slot(b)),V=p=>254*(1-2.7*p)**2*145.04,C=p=>277*Math.exp(-10*p)*145.04;
+     plot(s,{h:250,x:{min:0,max:0.37,label:'Porosity (v/v)'},y:{min:0,max:40000,label:'UCS (psi)'},y2:{min:0,max:60,label:'Friction angle (deg)'},s:[{t:'line',d:ps.map(p=>[p,V(p)]),c:'#7a2a7d',w:2.4,lab:'Vernik 1993',lp:.15},{t:'line',d:ps.map(p=>[p,C(p)]),c:'var(--blue)',w:2.4,lab:'Chang Eq. 11',lp:.35},{t:'line',d:ps.map(p=>[p,57.8-105*p]),c:'var(--mute)',w:1.6,dash:'5 4',y2:1,lab:'Friction angle',lp:.8},{t:'pts',d:[[v.ph,V(v.ph)],[v.ph,C(v.ph)]],c:'var(--acc)',r:6,ring:1}]})},
+   out:v=>[['Friction angle',(57.8-105*v.ph).toFixed(1)+'°'],['UCS Vernik',n0(254*(1-2.7*v.ph)**2*145.04)+' psi'],['UCS Eq. 11',n0(277*Math.exp(-10*v.ph)*145.04)+' psi']]})}
+
+/* ---- Chapter 7 ---- */
+function wRace(el){const w=cur(),pM=wellP(w,w.pr,'mohr'),pG=wellP(w,w.pr,'mogi'),N=40,dds=[...Array(N+1)].map((_,k)=>w.pr*0.95*k/N),uM=dds.map(d=>util(pM,w.pr-d)),uG=dds.map(d=>util(pG,w.pr-d)),cM=Math.max(0,w.pr-cbhp3d(pM)),cG=Math.max(0,w.pr-cbhp3d(pG));
+  EQ(el,{title:'Animation — Mohr–Coulomb vs Mogi–Coulomb as drawdown rises',tex:String.raw`U_{Mohr}=\frac{(\sigma_1-\sigma_3)/2}{c\cos\varphi+\sin\varphi\,(\tfrac{\sigma_1+\sigma_3}{2}-p_w)},\qquad U_{Mogi}=\frac{\tau_{oct}}{a+b\,(\tfrac{\sigma_1+\sigma_3}{2}-p_w)}`,vars:[['dd','Drawdown',0,Math.round(w.pr*0.95),5,0,'psi']],sweep:'dd',frames:150,
+   why:'Each criterion turns the same wall stresses into a utilisation; failure is where it reaches 1. Because Mogi–Coulomb credits the intermediate stress, its curve rises more slowly — a larger CDP.',
+   draw:(b,v)=>{const[s]=b._s||(b._s=slot(b)),lo=Math.max(0,Math.floor((Math.min(...uM,...uG)-0.05)*20)/20),ym=Math.max(1.1,Math.ceil((Math.max(...uM,...uG)+0.05)*20)/20);plot(s,{h:260,x:{min:0,max:w.pr,label:'Drawdown (psi)'},y:{min:lo,max:ym,label:'Utilisation (1 = failure)'},s:[{t:'area',d:[[0,1],[w.pr,1],[w.pr,ym],[0,ym]],c:'var(--sand)',o:.12},{t:'line',d:[[0,1],[w.pr,1]],c:'var(--bad)',w:1.5,dash:'5 4',lab:'Failure (U = 1)',lp:.02},{t:'line',d:dds.map((d,k)=>[d,uM[k]]),c:'var(--ink)',w:2.4,lab:`Mohr–Coulomb · CDP ${n0(cM)}`,lp:.5},{t:'line',d:dds.map((d,k)=>[d,uG[k]]),c:'var(--warn)',w:2.4,lab:`Mogi–Coulomb · CDP ${n0(cG)}`,lp:.8},{t:'line',d:[[v.dd,lo],[v.dd,ym]],c:'var(--acc)',w:1.5,dash:'3 3'}]})},
+   out:v=>{const um=util(pM,w.pr-v.dd),ug=util(pG,w.pr-v.dd);return[['Mohr utilisation',um.toFixed(2)+(um>=1?' · fails':'')],['Mogi utilisation',ug.toFixed(2)+(ug>=1?' · fails':'')],['CDP Mohr · Mogi',`${n0(cM)} · ${n0(cG)} psi`]]}})}
+function wWillA(el){const w=cur(),u=w.u50,ps=[...Array(41)].map((_,k)=>w.pi*k/40),F0=far({...E.stress(w,w.pi),a:E.alpha(w),i:w.inc}),m0=(F0.xx+F0.yy)/2,r0=Math.hypot((F0.xx-F0.yy)/2,F0.xy),U0=3*(m0+r0)-(m0-r0)-E.eta(w)*w.pi,TM=Math.max(500,Math.round(U0/(1.55*2)*1.3/50)*50);
+  EQ(el,{title:'Animation — Willson model: how TWC strength moves the envelope',tex:String.raw`\mathrm{CBHP}=\frac{3\sigma_1-\sigma_3-U-A\,P_r}{2-A},\qquad U=b_f\cdot1.55\cdot\mathrm{TWC}`,vars:[['tw','TWC strength',100,TM,10,Math.round(TM*0.5),'psi'],['bf','Boost factor b_f',1,3,0.05,w.bf,'']],sweep:'tw',
+   why:`Stronger cavity strength lowers the critical flowing pressure across the whole depletion range, widening the green window. The 1.55 scale factor and b_f convert a lab TWC test to a field perforation. For ${esc(w.name)}, TWC ≈ 1.4 × UCS would be ${n0(1.4*w.u50)} psi.`,
+   draw:(b,v)=>{const[s]=b._s||(b._s=slot(b)),w2={...w,crit:'willson',twcM:'measured',twc:v.tw,bf:v.bf},cb=p=>E.shear(w2,p,u);plot(s,{h:260,x:{min:0,max:niceMax(w.pi*1.05),label:'Reservoir pressure (psi)'},y:{min:0,max:niceMax(w.pi*1.05),label:'Critical BHP (psi)'},s:[{t:'area',d:[...ps.map(p=>[p,p]),...ps.slice().reverse().map(p=>[p,Math.min(p,Math.max(0,cb(p)))])],c:'var(--safe)',o:.6},{t:'line',d:[[0,0],[w.pi*1.05,w.pi*1.05]],c:'var(--ink)',w:1.2},{t:'line',d:ps.map(p=>[p,cb(p)]),c:'var(--bad)',w:2.6,lab:'Willson CBHP',lp:.9},{t:'pts',d:[[w.pr,Math.max(0,cb(w.pr))]],c:'var(--acc)',r:6,ring:1,lab:'Today'}]})},
+   out:v=>{const w2={...w,crit:'willson',twcM:'measured',twc:v.tw,bf:v.bf},cb=E.shear(w2,w.pr,u);return[['TWC / UCS',(v.tw/u).toFixed(2)],['U',n0(v.bf*1.55*v.tw)+' psi'],['CDP today',n0(Math.max(0,w.pr-Math.max(0,cb)))+' psi']]}})}
+function wTensA(el){const w=cur(),fs=[...Array(31)].map((_,k)=>15+k);
+  EQ(el,{title:'Animation — tensile limit at the perforation tip',tex:String.raw`\mathrm{CDP}_{liquid}=\frac{4c\cos\varphi}{1-\sin\varphi}=2\,\mathrm{UCS}`,vars:[['u','UCS',200,4000,10,Math.min(4000,w.u50),'psi'],['phi','Friction angle',15,45,0.5,w.phi,'deg']],sweep:'u',
+   why:'For liquids the tensile limit is twice the UCS, so it only governs in very weak sands. For gas the expanding fluid steepens the pressure gradient near the tip and lowers the limit.',
+   draw:(b,v)=>{const[s]=b._s||(b._s=slot(b)),c=coh(v.u,v.phi),ps=[...Array(41)].map((_,k)=>w.pi*k/40),gas=p=>E.tensile({...w,fluid:'Gas'},p,v.u,v.phi);plot(s,{h:250,x:{min:0,max:w.pi,label:'Reservoir pressure (psi)'},y:{min:0,max:niceMax(Math.max(2*v.u,w.pi)*1.05),label:'Tensile CDP (psi)'},s:[{t:'line',d:[[0,2*v.u],[w.pi,2*v.u]],c:'var(--blue)',w:2.4,lab:`Liquid: 2 × UCS = ${n0(2*v.u)}`,lp:.5},{t:'line',d:ps.map(p=>[p,gas(p)]),c:'var(--bad)',w:2.4,lab:'Gas (Weingarten & Perkins)',lp:.85},{t:'line',d:[[0,0],[w.pi,w.pi]],c:'var(--mute)',dash:'4 4',w:1.2,lab:'CDP = Pr (no limit)',lp:.3}]})},
+   out:v=>[['Cohesion',n0(coh(v.u,v.phi))+' psi'],['Liquid CDP',n0(2*v.u)+' psi'],['Gas CDP at Pr',n0(E.tensile({...w,fluid:'Gas'},w.pr,v.u,v.phi))+' psi']]})}
+
+/* ---- Chapter 9 ---- */
+function wPathA(el){const w=cur(),u=w[E.key[w.dc]],cache={},curve=a=>cache[Math.round(a)]||(cache[Math.round(a)]=[...Array(19)].map((_,k)=>[k*5,Math.max(0,E.shear(w,w.pr,u,{crit:w.crit==='willson'?'mogi':w.crit,a:Math.round(a),i:k*5}))]));
+  EQ(el,{title:'Animation — tilt the well and watch the critical pressure',tex:String.raw`\mathrm{CBHFP}=f\big(i,\alpha;\ \sigma_v,\sigma_H,\sigma_h,\ c,\varphi\big)`,vars:[['i','Inclination',0,90,1,0,'deg'],['a','Azimuth from σH',0,90,5,0,'deg']],sweep:'i',frames:130,
+   why:`For ${esc(w.name)} (${regime(w).split(' (')[0].toLowerCase()}) the curve shows which inclinations keep the critical pressure low — i.e. allow the most drawdown before sanding.`,
+   init:b=>{b.innerHTML=`<div class="grid" style="grid-template-columns:minmax(0,150px) minmax(0,1fr);align-items:center"><svg viewBox="0 0 150 210" style="width:100%" id="pw_" role="img" aria-label="Tilted well"></svg><div class="chart"><svg id="pc_"></svg><div class="tip"></div></div></div>`},
+   draw:(b,v)=>{const C=curve(v.a),r=v.i*D2R,ii=Math.min(18,Math.round(v.i/5)),cb=C[ii][1],ok=w.pr-cb;
+     b.querySelector('#pw_').innerHTML=`<rect x="0" y="0" width="150" height="40" fill="#d8c59c"/><rect x="0" y="120" width="150" height="70" fill="#c9b48a"/><line x1="30" y1="8" x2="${30+170*Math.sin(r)}" y2="${8+170*Math.cos(r)}" stroke="${ok>w.pr*0.3?'var(--ok)':'var(--bad)'}" stroke-width="9" stroke-linecap="round"/><text x="75" y="205" text-anchor="middle" font-size="12" fill="var(--ink)">CDP ${n0(ok)} psi</text>`;
+     plot(b.querySelector('#pc_'),{h:250,x:{min:0,max:90,label:'Inclination (deg)'},y:{min:0,max:niceMax(w.pr*1.05),label:'Critical BHFP (psi)'},s:[{t:'line',d:[[0,w.pr],[90,w.pr]],c:'var(--mute)',dash:'4 4',w:1.2,lab:'Pr',lp:.05},{t:'line',d:C,c:'var(--blue)',w:2.6,lab:`α = ${Math.round(v.a)}°`,lp:.3},{t:'pts',d:[[ii*5,cb]],c:'var(--acc)',r:7,ring:1}]})},
+   out:v=>{const C=curve(v.a),best=C.reduce((m,x)=>x[1]<m[1]?x:m);return[['CDP at this path',n0(w.pr-C[Math.min(18,Math.round(v.i/5))][1])+' psi'],['Best inclination (this α)',best[0]+'°'],['CDP there',n0(w.pr-best[1])+' psi']]}})}
+
+/* ---- Chapter 10 ---- */
+function wVogA(el){const w=cur(),J=E.J(w),cb=E.cbc(w,w.pr,w.dc),pw=[...Array(51)].map((_,k)=>w.pr*k/50);
+  EQ(el,{title:'Animation — slide along the IPR and meet the sand limit',tex:String.raw`q=J(P_r-P_b)+\frac{J P_b}{1.8}\Big[1-0.2\frac{P_{wf}}{P_b}-0.8\Big(\frac{P_{wf}}{P_b}\Big)^2\Big]\quad(P_{wf}<P_b)`,vars:[['p','Flowing BHP Pwf',0,Math.round(w.pr),5,Math.round(w.pr),'psi']],sweep:'p',frames:150,
+   why:'Every psi of extra drawdown buys rate along the IPR — until Pwf crosses the critical BHFP. Reading the IPR at that line gives the maximum sand-free rate.',
+   draw:(b,v)=>{const[s]=b._s||(b._s=slot(b)),aof=E.ipr(w,J,w.pr,0),q=E.ipr(w,J,w.pr,v.p);plot(s,{h:260,x:{min:0,max:niceMax(aof*1.05),label:'Liquid rate (bbl/d)'},y:{min:0,max:niceMax(w.pr*1.05),label:'Pwf (psi)'},s:[{t:'area',d:[[0,0],[0,cb],[aof*1.05,cb],[aof*1.05,0]],c:'var(--sand)',o:.18},{t:'line',d:[[0,cb],[aof*1.05,cb]],c:'var(--bad)',dash:'6 4',w:1.6,lab:`Critical BHFP ${n0(cb)}`,lp:0},{t:'line',d:pw.map(p=>[E.ipr(w,J,w.pr,p),p]),c:'var(--ok)',w:2.6,lab:'Composite IPR',lp:.3},{t:'line',d:[[0,w.pb],[aof,w.pb]],c:'var(--mute)',dash:'2 4',w:1,lab:`Bubble point ${n0(w.pb)}`,lp:.7},{t:'pts',d:[[q,v.p]],c:v.p<cb?'var(--bad)':'var(--ink)',r:7,ring:1,lab:v.p<cb?'Sanding':'Sand-free'}]})},
+   out:v=>[['Rate',n0(E.ipr(w,J,w.pr,v.p))+' bbl/d'],['Drawdown',n0(w.pr-v.p)+' psi'],['Max sand-free rate',n0(cb<w.pr?E.ipr(w,J,w.pr,cb):0)+' bbl/d']]})}
+
+/* ---- Chapter 11 ---- */
+function wLogA(el){const w=cur(),M=trainModel(+$('thr').value||20),ok=M&&!M.err,xs=[...Array(51)].map((_,k)=>k*0.05),P=(r,wc)=>ok?M.pr([r,wc/100,1]):1/(1+Math.exp(-(6*(r-1)+3*(wc/100-0.5))));
+  EQ(el,{title:'Animation — from drawdown ratio to sanding probability',tex:String.raw`p=\frac{1}{1+e^{-z}},\qquad z=b_0+b_1\frac{DD}{CDP}+b_2\,WC+b_3\,\frac{q}{\bar q}`,vars:[['r','DD / CDP',0,2.5,0.01,0.6,''],['wc','Water cut',0,90,1,w.wc,'%']],sweep:'r',
+   why:`${ok?`Weights trained on ${esc(w.name)}'s history (${M.n} records).`:'Illustrative weights — this well has too little sand history to train.'} The S-curve turns geomechanics (DD/CDP) and field conditions (water cut, rate) into a single risk number for surveillance.`,
+   draw:(b,v)=>{const[s]=b._s||(b._s=slot(b));plot(s,{h:250,x:{min:0,max:2.5,label:'Applied drawdown / CDP'},y:{min:0,max:1,label:'P(sand event)'},s:[{t:'line',d:[[1,0],[1,1]],c:'var(--mute)',dash:'2 3',w:1,lab:'DD = CDP',lp:1},{t:'line',d:xs.map(x=>[x,P(x,v.wc)]),c:'var(--acc)',w:2.6,lab:`WC ${Math.round(v.wc)}%`,lp:.7},{t:'pts',d:[[v.r,P(v.r,v.wc)]],c:'var(--ink)',r:7,ring:1}]})},
+   out:v=>[['Probability',Math.round(P(v.r,v.wc)*100)+'%'],['Risk band',P(v.r,v.wc)>.5?'High':P(v.r,v.wc)>.2?'Watch':'Low']]})}
+function wDecA(el){const w=cur(),crp=E.crp(w,w.dc);
+  EQ(el,{title:'Animation — decline to the critical reservoir pressure',tex:String.raw`P_r(t)=P_{r0}\,e^{-Dt}\quad\Rightarrow\quad t_{CRP}=\frac{1}{D}\ln\frac{P_{r0}}{\mathrm{CRP}}`,vars:[['t','Years ahead',0,25,0.1,0,'yr'],['D','Decline rate D',1,20,0.5,Math.max(1,Math.round(w.decl/w.pr*1000)/10),'%/yr']],sweep:'t',frames:160,
+   why:'Fitting a decline curve to measured pressures and reading where it crosses the CRP gives the date sand control becomes unavoidable — the planning horizon for completions and budgets.',
+   draw:(b,v)=>{const[s]=b._s||(b._s=slot(b)),D=v.D/100,ts=[...Array(51)].map((_,k)=>k*0.5),pr=t=>w.pr*Math.exp(-D*t),now=pr(v.t),tc=crp!=null&&crp<w.pr?Math.log(w.pr/crp)/D:null;
+     const S=[{t:'line',d:ts.map(t=>[t,pr(t)]),c:'var(--blue)',w:2.6,lab:'Reservoir pressure',lp:.2},{t:'pts',d:[[v.t,now]],c:crp!=null&&now<=crp?'var(--bad)':'var(--ink)',r:7,ring:1,lab:`${n0(now)} psi`}];
+     if(crp!=null)S.unshift({t:'area',d:[[0,0],[0,crp],[25,crp],[25,0]],c:'var(--sand)',o:.15},{t:'line',d:[[0,crp],[25,crp]],c:'var(--bad)',dash:'6 4',w:1.6,lab:`CRP ${n0(crp)} psi`,lp:.9});if(tc!=null&&tc<=25)S.push({t:'pts',d:[[tc,crp]],c:'var(--bad)',r:6,lab:`${tc.toFixed(1)} yr`});
+     plot(s,{h:250,x:{min:0,max:25,label:'Years from today'},y:{min:0,max:niceMax(w.pr*1.05),label:'Pressure (psi)'},s:S})},
+   out:v=>{const D=v.D/100,tc=crp!=null&&crp<w.pr?Math.log(w.pr/crp)/D:null;return[['Pr at t',n0(w.pr*Math.exp(-D*v.t))+' psi'],['CRP',crp==null?'None':n0(crp)+' psi'],['Years to CRP',crp==null?'Never':crp>=w.pr?'Already':tc.toFixed(1)]]}})}
+
+/* ---------- Validation & sources ---------- */
+const REFS=[['Nazri, Trjangganung, Kamaruddin & Ahnap 2025','A comprehensive approach to 3D sand production prediction: integrating petrophysical data for depth-based modelling. SPE-226505-MS, APOGCE 2025.',null,'3D Mogi/Mohr workflow, CDP log, well-path sensitivity, validation cases'],
+ ['Al-Shaaibi, Al-Ajmi & Al-Wahaibi 2013','Three dimensional modeling for predicting sand production. J. Pet. Sci. Eng. 109, 348–363.','10.1016/j.petrol.2013.04.015','Wall-stress and Mogi–Coulomb sanding model'],
+ ['Willson et al. 2002','New model for predicting the rate of sand production. SPE/ISRM 78168.','10.2118/78168-MS','CBHP = (3σ1 − σ3 − U − A·Pr)/(2 − A); U = b_f·1.55·TWC'],
+ ['Rahmati et al. 2013','Review of sand production prediction models. J. Pet. Eng. 2013, 864981.','10.1155/2013/864981','Review; Willson criterion, boost factor 2 for cased-perforated wells'],
+ ['Weingarten & Perkins 1995','Prediction of sand production in gas wells: methods and Gulf of Mexico case studies. JPT.','10.2118/24797-PA','Tensile perforation-tip criterion; φ = 57.8 − 105·porosity'],
+ ['Chang, Zoback & Khaksar 2006','Empirical relations between rock strength and physical properties in sedimentary rocks. J. Pet. Sci. Eng. 51, 223–237.','10.1016/j.petrol.2006.01.003','Sandstone UCS correlations (Vernik, McNally, Gulf Coast, Eq. 11)'],
+ ['Khaksar et al. 2009','Rock strength from core and logs: where we stand and ways to go. SPE 121972.','10.2118/121972-MS','Log-strength calibration practice'],
+ ['Rahman et al. 2010','A geomechanical approach for sanding risk assessment applied to three field cases. APPEA J. 50.','10.1071/AJ09040','TWC ≈ 1.4 × UCS (as cited in later SPE work)'],
+ ['Hettema et al. 2000','Production-induced compaction of a sandstone reservoir: the strong influence of stress path. SPE REE.','10.2118/65410-PA','Field stress paths differ from uniaxial-strain theory'],
+ ['Eaton 1969','Fracture gradient prediction and its application in oilfield operations. JPT.','10.2118/2163-PA','σh from Poisson ratio'],
+ ['Vogel 1968','Inflow performance relationships for solution-gas drive wells. JPT.','10.2118/1476-PA','IPR below bubble point'],
+ ['Asfha et al. 2024','Mechanisms of sand production, prediction — a review and the potential for fibre optic technology and machine learning in monitoring. JPEPT 14.','10.1007/s13202-024-01860-1','ML and surveillance context']];
+function rVal(){const base={sc:'No',fluid:'Oil',tens:'No',sp:'',svd:'No',azH:0,az:0,inc:0,dc:'P50',bf:2,twcM:'ratio14'};
+  const mk=(o)=>({...base,...o,u10:o.u50,u90:o.u50,pr:o.pi});
+  const P={tvd:3400,gv:.993,gH:.734,gh:.697,pi:.42*3400,nu:.22,biot:.8,phi:30,u50:2700};
+  const A_={tvd:4724,gv:.93,gH:.894,gh:.75,pi:2086,nu:.26,biot:.8,phi:35,u50:3720};
+  const B_={tvd:2737,gv:.958,gH:.811,gh:.744,pi:.45*2737,nu:.34,biot:.8,phi:29,u50:2583,az:267,inc:47};
+  const C_={tvd:2766,gv:.936,gH:.828,gh:.744,pi:.45*2766,nu:.34,biot:.8,phi:27,u50:1400,az:267,inc:47};
+  const cdp=(o,cr)=>{const w=mk({...o,crit:cr});return E.cdp(w,w.pi,'P50')},crpv=(o,cr,sp='')=>{const w=mk({...o,crit:cr,sp});return E.crp(w,'P50')},cbv=(o,cr)=>{const w=mk({...o,crit:cr});return E.cbc(w,w.pi,'P50')};
+  const rows=[['SPE-226505 Fig. 7 · Mohr–Coulomb, vertical, UCS 2700 psi','CDP ≈ 320',cdp(P,'mohr'),'CDP'],
+   ['SPE-226505 Fig. 10 · Mogi–Coulomb, vertical, UCS 2700 psi','CDP ≈ 921',cdp(P,'mogi'),'CDP'],
+   ['SPE-226505 Fig. 9 · Mogi–Coulomb, 20° incl toward σh','CDP ≈ 1021',cdp({...P,inc:20,az:90},'mogi'),'CDP'],
+   ['SPE-226505 field Well 1 · Mogi–Coulomb, vertical assumed','CDP 408 (field 262–820)',cdp(A_,'mogi'),'CDP'],
+   ['SPE-226505 field Well 1 · 30° incl toward σh','CDP 408 (field 262–820)',cdp({...A_,inc:30,az:90},'mogi'),'CDP'],
+   ['APOGCE slides · 2766 ft, UCS 1400 psi, 47° incl','CDP 0 (sand from day one)',cdp(C_,'mogi'),'CDP'],
+   ['APOGCE slides · 2737 ft, UCS 2583 psi, 47° incl','CBHP 566 at Pi',cbv(B_,'mogi'),'CBHP'],
+   ['APOGCE slides · 2737 ft · CRP','CRP 677',crpv(B_,'mogi'),'CRP'],
+   ['SPE-226505 Fig. 10 · CRP, stress path = η (default)','CRP 334',crpv(P,'mogi'),'CRP'],
+   ['SPE-226505 Fig. 10 · CRP, stress path = 0.8','CRP 334',crpv(P,'mogi',0.8),'CRP']];
+  $('valT').innerHTML=`<thead><tr><th>Published case</th><th>Published</th><th>This program</th><th>Quantity</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td><b>${n0(r[2])}</b> psi</td><td>${r[3]}</td></tr>`).join('')}</tbody>`;
+  $('valTxt').innerHTML=`<h3 style="margin-bottom:8px">What the comparison shows</h3><p>At initial reservoir pressure the engine reproduces the published critical drawdowns within about 5–15% for Mohr–Coulomb and Mogi–Coulomb, gets the right direction for trajectory changes, and falls inside the field-observed sanding range for Well 1. The 2766 ft case correctly fails from day one.</p>
+   <p>Depletion behaviour (CRP) depends strongly on the stress-path coefficient: the paper's depletion equation is not fully legible and its CRP values are lower than the uniaxial-strain poroelastic default gives. Set the stress-path coefficient from field stress measurements, or calibrate it so the envelope matches observed sanding, before using CRP dates for decisions.</p>
+   <p class="note">Well 1 inclination and azimuth are not published; two plausible orientations are shown. Azimuths for the slide cases are taken as measured from σH.</p>`;
+  $('refs').innerHTML=`<ol style="margin:0;padding-left:20px">${REFS.map(([a,t,d,u])=>`<li style="margin-bottom:8px"><b>${a}</b>. ${esc(t)} ${d?`<a href="https://doi.org/${d}">doi:${d}</a>`:''}<br><span class="note">Used for: ${esc(u)}</span></li>`).join('')}</ol>
+   <p class="note">Workflow framing follows the MISE Energy SPE workshop deck (Jakarta 2023). Correlations are generic; calibrate to local core and field sanding data.</p>`}
+
+/* ---------- Report ---------- */
+function repText(){const w=cur(),S=E.state(w),H=E.hist(w),c=w.dc,ex=H.filter(r=>r.r>1),thr=+$('thr').value||20,crp=S.crp,crpT=crp!=null&&w.decl>0&&crp<w.pr?(w.pr-crp)/w.decl:null;
+  const L=[`Well ${w.name} (${w.field}) — ${w.inc>5?`deviated ${n0(w.inc)}°, azimuth ${n0(w.az)}°`:'vertical'}, ${w.comp.toLowerCase()}, reference depth ${n0(w.tvd)} ft TVD`,`Status: ${S.st} — ${CRIT[w.crit]}, design case ${c} (UCS ${n0(w[E.key[c]])} psi, φ ${w.phi}°), ${regime(w).toLowerCase()}`,'',
+   'Current operating point (nodal model)',`- Reservoir pressure ${n0(w.pr)} psi (initial ${n0(w.pi)} psi)`,`- Rate ${S.op?n0(S.op.q):'no flow'} bbl/d at FBHP ${S.op?n0(S.op.pwf):'–'} psi, THP ${n0(w.thp)} psi`,`- Applied drawdown ${n0(S.dd)} psi; PI ${n2(S.J)} bbl/d/psi`];
+  if(w.sc==='Yes')L.push('','Active sand control is installed; CDP limits do not govern this well.');
+  else{L.push('','Sand prediction (CDP envelope)',...['P10','P50','P90'].map(k=>`- ${k}: CBHP ${n0(E.cbc(w,w.pr,k))} psi, CDP ${n0(E.cdp(w,w.pr,k))} psi, CRP ${E.crp(w,k)==null?'none':n0(E.crp(w,k))+' psi'}`),
+   `- DD/CDP (${c}) = ${n2(S.ratio)}`,`- Max sand-free rate ${n0(S.qsf)} bbl/d; minimum THP for sand-free production ${S.thpMin==null?'–':S.thpMin<0?'none required':n0(S.thpMin)+' psi'}`,
+   crp==null?'- No critical reservoir pressure on this case.':crp>=w.pr?'- Reservoir is at or below CRP: any drawdown risks sand failure.':`- CRP reached in about ${n2(crpT)} years at ${n0(w.decl)} psi/yr decline.`);
+   if(H.length){const hit=ex.filter(r=>r.sand>=thr).length;L.push('','Sand monitoring',`- ${H.length} records from ${H[0].d} to ${H[H.length-1].d}`,`- ${ex.length} (${Math.round(ex.length/H.length*100)}%) with drawdown above CDP ${c}; ${ex.length?Math.round(hit/ex.length*100):0}% of those produced sand ≥ ${thr} pptb`)}
+   L.push('','Recommendations');
+   if(S.ratio==null)L.push('- Well does not flow on the current model; check THP and the flowing gradient.');
+   else if(S.cdp<=0)L.push('- Formation is at or beyond CRP: install sand control (screens, gravel pack or consolidation) or plan sand handling.');
+   else if(S.ratio>1)L.push(`- Reduce drawdown by at least ${n0(S.dd-S.cdp)} psi: limit rate to ${n0(S.qsf)} bbl/d or hold THP ≥ ${n0(S.thpMin)} psi.`,'- Increase sand monitoring frequency until drawdown is back inside the envelope.');
+   else if(S.ratio>0.8)L.push(`- Operating within ${Math.round((1-S.ratio)*100)}% of the CDP. Avoid bean-ups above ${n0(S.qsf)} bbl/d.`);
+   else L.push(`- Sand-free with ${n0(S.cdp-S.dd)} psi headroom; rate could rise to ${n0(S.qsf)} bbl/d before the ${c} limit.`);
+   if(crpT!=null&&crpT<8)L.push(`- Plan late-life sand control: CRP expected within ${n2(crpT)} years.`);
+   L.push('- Calibrate UCS, friction angle and stress path against core tests and observed sanding before final decisions.')}
+  return L.join('\n')}
+function rRep(){$('rep').innerHTML=repText().split('\n').map(l=>l===''?'<div style="height:10px"></div>':l.startsWith('- ')?`<p style="margin:4px 0 4px 18px">• ${esc(l.slice(2))}</p>`:`<p style="margin:2px 0"><b>${esc(l)}</b></p>`).join('')}
+
+/* ---------- Events ---------- */
+async function copy(btn,text){const o=btn.textContent;try{await navigator.clipboard.writeText(text);btn.textContent='Copied'}catch(e){btn.textContent='Copy blocked — select the text'}setTimeout(()=>btn.textContent=o,1800)}
+$('well').onchange=e=>{sel=+e.target.value;logSel=null;save();render()};
+addEventListener('hashchange',render);
+$('bNew').onclick=()=>{W.push({...BASE,name:'NEW-'+(W.length+1),field:'',hist:[],logs:[]});sel=W.length-1;save();location.hash='#inputs';render()};
+$('bDup').onclick=()=>{W.push({...JSON.parse(JSON.stringify(cur())),name:cur().name+' copy'});sel=W.length-1;save();render()};
+$('bDel').onclick=()=>{if(W.length<2){$('saveNote').textContent='Keep at least one well in the database.';return}W.splice(sel,1);sel=Math.max(0,sel-1);save();render()};
+$('bReset').onclick=()=>{W=samples();sel=0;save();render()};
+$('bExp').onclick=()=>{$('dbTxt').value=JSON.stringify({wells:W},null,1)};
+$('bCopyDb').onclick=e=>copy(e.target,$('dbTxt').value);
+function loadDb(txt){try{const d=JSON.parse(txt),ws=Array.isArray(d)?d:d.wells;if(!Array.isArray(ws)||!ws.length)throw 0;W=ws.map(x=>({...BASE,...x,hist:Array.isArray(x.hist)?x.hist:[],logs:Array.isArray(x.logs)?x.logs:[]}));sel=0;save();$('dbMsg').textContent=`Loaded ${W.length} wells.`;render()}catch(e){$('dbMsg').textContent='Could not read that JSON — expected {"wells":[...]}.'}}
+$('bImp').onclick=()=>loadDb($('dbTxt').value);
+$('dbFile').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{$('dbTxt').value=t;loadDb(t)})};
+const csvOf=w=>'date,pr,pwf,rate,wc,sand\n'+(w.hist||[]).map(r=>[r.d,r.pr??'',r.pwf??'',r.q??'',r.wc??'',r.sand??''].join(',')).join('\n');
+$('bCsvFill').onclick=()=>{$('csvTxt').value=csvOf(cur())};
+$('bCsvRep').onclick=()=>{const r=parseCSV($('csvTxt').value);if(!r.length){$('csvMsg').textContent='No valid rows found.';return}cur().hist=r;touch(cur());$('csvMsg').textContent=`Loaded ${r.length} records.`;render()};
+$('bCsvApp').onclick=()=>{const r=parseCSV($('csvTxt').value);if(!r.length){$('csvMsg').textContent='No valid rows found.';return}cur().hist=[...(cur().hist||[]),...r];touch(cur());$('csvMsg').textContent=`Appended ${r.length} records.`;render()};
+$('bCsvRes').onclick=e=>{const w=cur();copy(e.target,'date,pr,pwf,rate,wc,sand,drawdown,cdp_p10,cdp_p50,cdp_p90,dd_over_cdp_'+w.dc+',pi\n'+E.hist(w).map(r=>[r.d,r.pr,r.pwf==null?'':Math.round(r.pwf),r.q,r.wc,r.sand,r.dd==null?'':Math.round(r.dd),Math.round(r.c10),Math.round(r.c50),Math.round(r.c90),r.r?.toFixed(3)??'',r.pi?.toFixed(3)??''].join(',')).join('\n'))};
+$('bLogFill').onclick=()=>{$('logTxt').value='depth,gr,rhob,nphi,dt\n'+(cur().logs||[]).map(r=>[r.depth,r.gr??'',r.rhob??'',r.nphi??'',r.dt??''].join(',')).join('\n')};
+$('bLogLoad').onclick=()=>{const r=parseLog($('logTxt').value);if(!r.length){$('logMsg').textContent='No valid rows — need a header with depth and at least one of gr, rhob, nphi, dt.';return}cur().logs=r;logSel=null;touch(cur());$('logMsg').textContent=`Loaded ${r.length} log samples.`;render()};
+$('bLogRes').onclick=e=>{const R=LOG.run(cur(),logOpt());copy(e.target,'depth,porosity,vsh,sand,friction_deg,ucs_psi,cohesion_psi,cdp_mogi_psi,cdp_mohr_psi\n'+R.map(r=>[r.depth,r.phi?.toFixed(3)??'',r.vsh?.toFixed(2)??'',r.sand?1:0,r.fa?.toFixed(1)??'',r.ucs?Math.round(r.ucs):'',r.c?Math.round(r.c):'',r.cMogi!=null?Math.round(r.cMogi):'',r.cMohr!=null?Math.round(r.cMohr):''].join(',')).join('\n'))};
+$('bRep').onclick=e=>copy(e.target,repText());
+['thr','mlScope','fMode','fDecM','fYrs','fDec','fWc','lPor','lUcs','lCal','lVsh','lRma','wpSrc','wpCrit'].forEach(i=>$(i).onchange=()=>render());
+let raf,lastW=0;const ro=new ResizeObserver(en=>{const w=Math.round(en[0].contentRect.width);if(w===lastW)return;lastW=w;cancelAnimationFrame(raf);raf=requestAnimationFrame(render)});ro.observe(document.querySelector('main'));
+render();
+}
+</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" onload="window.__kx&&window.__kx()"></script>
+</body>
+</html>
