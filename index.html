@@ -1138,7 +1138,7 @@ function wSandPath(el,wi){
   const GC={spG0:[110,74]},gauge=(x,y,len,lab,id,dn)=>{const cy=dn?y+len+9:y-len-9;GC[id]=[x,cy];const tl=dn?`<text x="${x}" y="${cy+24}" text-anchor="middle" font-size="14" fill="var(--mute)">${lab}</text>`:`<text x="${x+13}" y="${cy+5}" font-size="14" fill="var(--mute)">${lab}</text>`;return`<line x1="${x}" y1="${y}" x2="${x}" y2="${dn?y+len:y-len}" stroke="#5d666c" stroke-width="3"/><circle cx="${x}" cy="${cy}" r="9" fill="#f4f1ea" stroke="#4a4f53" stroke-width="2"/><line id="${id}" x1="${x}" y1="${cy}" x2="${x}" y2="${cy-7}" stroke="#c0392b" stroke-width="1.8"/>${tl}`};
   const strata=[[240,282,'#6f665b'],[282,322,'#7a7064'],[322,368,'#6a6156'],[368,402,'#766c60'],[402,432,'#6d645a']].map(([a,b,c])=>`<rect x="0" y="${a}" width="1000" height="${b-a}" fill="${c}"/>`).join('');
   const perfs=PF.map(y=>`<path d="M121 ${y-3}L162 ${y-1}V${y+1}L121 ${y+3}Z" fill="#2b2622"/><path d="M99 ${y-3}L66 ${y-1}V${y+1}L99 ${y+3}Z" fill="#2b2622"/>`).join('');
-  const HS=[[178,462,'Near-wellbore rock & perforations','Rock around the perforation tunnels fails when drawdown exceeds the CDP. Failed grains are washed into the casing and a cavity grows behind the cement. A screen with gravel pack holds the formation sand back; switch it on to see the difference.'],
+  const HS=[[178,462,'Near-wellbore rock & perforations','Rock around the perforation tunnels fails when drawdown exceeds the CDP. Failed grains are washed into the casing and a cavity grows behind the cement. A screen with gravel pack holds the formation sand back; switch it on to see the difference. The close-up above (letters A to F) shows what happens to the grains.'],
     [146,300,'Tubing, SSSV & rathole','Coarse grains the flow cannot lift drop into the rathole and can cover the perforations. Sand carried up the tubing erodes the subsurface safety valve (SSSV) and nipples, and at low rate it can bridge in the tubing, so the well needs a coiled-tubing cleanout.'],
     [40,92,'Christmas tree (wellhead)','Lower and upper master valves, the swab valve and the production wing valve isolate the well; the actuated wing valve is the surface safety valve (SSV). Sand cuts valve gates and seats so they may no longer seal, which is a well-integrity problem, not just a maintenance one.'],
     [292,116,'Production choke','The choke trim sees the highest velocity in the system, so it erodes first. Opening the choke lowers wellhead and bottomhole pressure and raises drawdown; choking back below the CDP is the first response to sand. Drag the choke opening slider to see the drawdown cross the CDP.'],
@@ -1146,7 +1146,35 @@ function wSandPath(el,wi){
     [428,70,'Cyclonic desander','Flow enters tangentially and spins inside the cyclone liner. Solids are thrown to the wall and spiral down the cone into the accumulator, while gas and liquid leave upward through the vortex finder. Very fine particles can carry over to the separator. Bypassing the desander sends all the sand downstream.'],
     [614,186,'Sand accumulator & handling','The accumulator under the desander fills with sand; it is isolated and dumped or flushed batch-wise to a sand-handling skip. There the sand is washed and de-oiled to meet the oil-on-sand limit before disposal or reinjection.'],
     [946,74,'Three-phase separator','Gas, oil and water separate by gravity behind the inlet diverter and over the weir; a mist pad cleans the gas. Sand that reaches the vessel settles on the bottom, cutting liquid residence time, upsetting level control and plugging outlets, so separators carry sand-jetting nozzles and drains, and a full cleanout needs a shutdown.']];
-  el.innerHTML=`<div class="hd"><h5 style="margin:0">Animation — sand from the reservoir to the surface facilities</h5><div class="row"><button class="btn" id="spFS">Full screen</button><button class="btn" id="spJet">Jet separator</button><button class="btn" id="spRst">Reset</button><button class="btn" id="spP">${RM?'Play':'Pause'}</button></div></div>
+
+  /* ---------- close-up of the reservoir sand at a perforation tip ---------- */
+  const ZC=[300,352],GR=[];for(let k=0;k<10;k++){const y=300+k*12.5;for(let c=0;;c++){const x=306+c*14+(k%2?7:0);if(x>556)break;const d=Math.hypot(x-ZC[0],y-ZC[1]);if(d<31)continue;GR.push({x,y,d})}}
+  const ARC=[-72,-43,-14,14,43,72].map(a=>[ZC[0]+24*Math.cos(a*D2R),ZC[1]+24*Math.sin(a*D2R)]);
+  const MEN=[];GR.forEach(g=>GR.forEach(h=>{const dx=h.x-g.x,dy=h.y-g.y;if((Math.abs(dx-14)<0.1&&Math.abs(dy)<0.1)||(Math.abs(dx-7)<0.1&&Math.abs(dy-12.5)<0.1))MEN.push([(g.x+h.x)/2,(g.y+h.y)/2])}));
+  const MS=[['A','#e2553c','Shear failure',336,312,'Shear failure (drawdown vs CDP)','The perforation tunnel concentrates stress. When drawdown exceeds the CDP, the effective stress at the tunnel wall exceeds the rock strength and a band of grains loses its cement bonds: the dark failed zone in the close-up. Failure alone does not produce sand; the broken grains still have to be detached and carried away.'],
+    ['B','#f2c230','Drag force',392,374,'Drag (seepage) force from drawdown','Fluid converging on the tunnel pulls on every grain it flows past. The force grows with flow rate and with the pressure gradient at the tunnel wall, which is steepest at the tip, so opening the choke tears loose grains from the failed zone. In very weak sand the drag alone can pull grains apart (tensile failure, as in the Weingarten and Perkins check).'],
+    ['C','#4ea3d8','Water cut',548,404,'Water cut (grain detachment)','In a water-wet sand, small water menisci at the grain contacts (blue dots) act like glue and add capillary cohesion. As water cut rises, the pores fill with water, the menisci disappear, water can weaken clay and carbonate cement, and drag rises for the same oil rate. Failed grains then detach far more easily, which is why many wells start sanding at water breakthrough. In this animation water cut changes detachment only; the CDP calculation does not include it.'],
+    ['D','#c39bf2','Depletion',512,306,'Depletion (effective stress)','As reservoir pressure falls the grains carry more of the overburden (effective stress = total stress − α × pore pressure), shown by the arrows pressing on the sand. The CDP shrinks, and below the critical reservoir pressure the rock fails even at a small drawdown. Drag the reservoir-pressure slider to see it.'],
+    ['E','#8fd19e','Sand arch',322,390,'Sand arch and restart surges (cyclic loading)','At steady flow, failed grains can wedge into a stable arch around the tunnel mouth (outlined grains) and stop moving. As sand is produced the cavity behind the arch grows, which you can see in the close-up. Shut-ins, bean-ups and other rate changes load and unload the arch until it collapses and releases a burst of sand. Press "Restart surge" to see it.'],
+    ['F','#e8e2d8','Transport',236,352,'Transport to surface','Detached grains are produced only if the flow can carry them. At high rate they travel up the tubing to the choke and facilities; at low rate coarse grains settle in the rathole and can bury the perforations. With a screen and gravel-packed tunnels, the grains are held in place.']];
+  const INSET=`<g id="spZ">
+   <circle cx="164" cy="498" r="13" fill="none" stroke="#f3ede4" stroke-width="1.6" stroke-dasharray="4 3"/><path d="M158 486L196 430M176 490L250 430" stroke="#f3ede4" stroke-width="1.2" stroke-dasharray="4 3" opacity=".85"/>
+   <rect x="196" y="272" width="666" height="158" rx="10" fill="#1f1c19" stroke="#f3ede4" stroke-opacity=".6"/>
+   <text x="208" y="291" font-size="14" font-weight="700" fill="#f3ede4">Close-up at a perforation tip</text>
+   <text x="584" y="291" font-size="12" fill="#cfc7bb">How sand is produced · click a letter</text>
+   <clipPath id="spZC"><rect x="197" y="298" width="368" height="131"/></clipPath>
+   <g clip-path="url(#spZC)"><rect id="spPore" x="300" y="298" width="265" height="131" fill="#8a6420"/>
+    <g id="spGr">${GR.map((g,i)=>`<circle id="spg${i}" cx="${g.x}" cy="${g.y}" r="6.2"/>`).join('')}</g>
+    <g id="spMen">${MEN.map(m=>`<circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="2.4" fill="#5fb3e6"/>`).join('')}</g>
+    <path id="spTun" d="M197 334H300A18 18 0 0 1 300 370H197Z" fill="#141210"/><text x="206" y="374" font-size="11" fill="#cfc7bb" dy="12">to wellbore</text>
+    <g id="spArch">${ARC.map(a=>`<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="6.2" fill="#a77a43" stroke="#f2e6c8" stroke-width="1.5"/>`).join('')}</g>
+    <g id="spStl">${[300,322,342,362,382,404].map(y=>`<path class="spSl" d="M566 ${y}C470 ${y} 380 ${(352+(y-352)*0.35).toFixed(1)} 316 352" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="1.3" stroke-dasharray="3 7"/>`).join('')}</g>
+    <g id="spDrag"></g><g id="spZm"></g></g>
+   <g id="spSig"></g>
+   ${MS.map((m,k)=>`<g class="msk" data-k="${k}" tabindex="0" role="button" aria-label="${m[5]}" style="cursor:pointer"><circle cx="${m[3]}" cy="${m[4]}" r="9" fill="${m[1]}" stroke="#1f1c19" stroke-width="1.5"/><text x="${m[3]}" y="${m[4]+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#1f1c19">${m[0]}</text></g>`).join('')}
+   ${MS.map((m,k)=>`<g class="msk" data-k="${k}" tabindex="0" role="button" aria-label="${m[5]}" style="cursor:pointer"><rect x="578" y="${300+k*21}" width="280" height="20" rx="4" fill="#ffffff" fill-opacity="0"/><circle cx="588" cy="${310+k*21}" r="8" fill="${m[1]}"/><text x="588" y="${314+k*21}" text-anchor="middle" font-size="11" font-weight="700" fill="#1f1c19">${m[0]}</text><text x="600" y="${315+k*21}" font-size="13" font-weight="700" fill="#f3ede4">${m[2]}</text><text id="spMs${k}" x="700" y="${315+k*21}" font-size="13" fill="#cfc7bb"></text></g>`).join('')}
+  </g>`;
+  el.innerHTML=`<div class="hd"><h5 style="margin:0">Animation — sand from the reservoir to the surface facilities</h5><div class="row"><button class="btn" id="spFS">Full screen</button><button class="btn" id="spSurge">Restart surge</button><button class="btn" id="spJet">Jet separator</button><button class="btn" id="spRst">Reset</button><button class="btn" id="spP">${RM?'Play':'Pause'}</button></div></div>
   <svg viewBox="0 0 1000 560" style="width:100%;border-radius:8px" id="spSvg" role="img" aria-label="Well and surface facilities: reservoir, completion, Christmas tree, choke, cyclonic desander and three-phase separator, with sand grains moving through them">
   <defs>
    <linearGradient id="spSV" x1="0" x2="1"><stop offset="0" stop-color="#6d767c"/><stop offset=".45" stop-color="#dfe4e7"/><stop offset="1" stop-color="#737c82"/></linearGradient>
@@ -1161,7 +1189,7 @@ function wSandPath(el,wi){
   <rect width="1000" height="${GY}" fill="url(#spSky)"/>
   ${strata}<rect x="0" y="432" width="1000" height="84" fill="#cdb184"/><rect x="0" y="432" width="1000" height="84" fill="url(#spStip)"/><rect x="0" y="516" width="1000" height="44" fill="#5f574d"/>
   <path d="M0 352 q25 -8 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0" fill="none" stroke="#e9e2d6" stroke-width="1.4" stroke-dasharray="6 5" opacity=".7"/>
-  <text x="988" y="345" text-anchor="end" font-size="15" fill="#eee7db" opacity=".85">depth not to scale</text>
+  <text x="988" y="345" text-anchor="end" font-size="13" fill="#eee7db" opacity=".85">depth not to scale</text>
   <text x="988" y="268" text-anchor="end" font-size="16" fill="#eee7db" opacity=".9">Overburden (shale)</text>
   <text x="988" y="506" text-anchor="end" font-size="17" font-weight="600" fill="#3a2c1a">Reservoir sand · TVD ${n0(W0.tvd)} ft</text>
   <rect x="0" y="${GY}" width="1000" height="8" fill="#8d8577"/><rect x="62" y="${GY}" width="96" height="20" fill="#3b3631"/>
@@ -1224,19 +1252,22 @@ function wSandPath(el,wi){
    <text x="760" y="108" text-anchor="middle" font-size="13" fill="#e8eef2" opacity=".85">GAS</text><text x="780" y="130" text-anchor="middle" font-size="13" fill="#2b1d06">OIL</text><text x="780" y="147" text-anchor="middle" font-size="12" fill="#e8eef2">WATER</text></g>
   <rect x="872" y="74" width="8" height="12" fill="#5d666c"/><path d="M869 74h14l-7 -8z" fill="#c0392b"/>
   <text x="676" y="74" font-size="16" font-weight="700" fill="var(--ink)">Three-phase separator</text><text x="748" y="200" font-size="14" fill="var(--mute)">Sand drain</text>
+  ${INSET}
+  <text x="380" y="452" font-size="13" fill="#3a2c1a">⟵ fluid flowing to the perforations drags grains with it</text>
   <g id="spPts"></g>
   ${HS.map(([x,y],i)=>`<g class="hs" data-i="${i}" tabindex="0" role="button" aria-label="${HS[i][2]}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="13" fill="var(--acc)" stroke="#fff" stroke-width="1.5"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${i+1}</text></g>`).join('')}
   </svg>
-  <div class="calc" style="margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><label class="fld"><span style="font-size:13px;color:var(--mute)">Well</span><select id="spW" style="height:44px;width:100%">${W.map((x,k)=>`<option value="${k}"${x===W0?' selected':''}>${x.name} · ${E.state(x).st}</option>`).join('')}</select></label><label class="fld"><span style="font-size:13px;color:var(--mute)">Choke opening: <b id="spOv" style="color:var(--ink)"></b> %</span><input type="range" id="spO" min="5" max="100" step="1" value="${Math.round(M.o0*100)}"></label><label class="fld"><span style="font-size:13px;color:var(--mute)">Reservoir pressure (depletion): <b id="spPrv" style="color:var(--ink)"></b> psi</span><input type="range" id="spPr" min="${Math.round(W0.pi*0.3)}" max="${Math.round(W0.pi)}" step="5" value="${Math.round(W0.pr)}"></label></div>
+  <div class="calc" style="margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><label class="fld"><span style="font-size:13px;color:var(--mute)">Well</span><select id="spW" style="height:44px;width:100%">${W.map((x,k)=>`<option value="${k}"${x===W0?' selected':''}>${x.name} · ${E.state(x).st}</option>`).join('')}</select></label><label class="fld"><span style="font-size:13px;color:var(--mute)">Choke opening: <b id="spOv" style="color:var(--ink)"></b> %</span><input type="range" id="spO" min="5" max="100" step="1" value="${Math.round(M.o0*100)}"></label><label class="fld"><span style="font-size:13px;color:var(--mute)">Reservoir pressure (depletion): <b id="spPrv" style="color:var(--ink)"></b> psi</span><input type="range" id="spPr" min="${Math.round(W0.pi*0.3)}" max="${Math.round(W0.pi)}" step="5" value="${Math.round(W0.pr)}"></label><label class="fld"><span style="font-size:13px;color:var(--mute)">Water cut: <b id="spWcv" style="color:var(--ink)"></b> %</span><input type="range" id="spWc" min="0" max="95" step="1" value="${Math.round(W0.wc??40)}"></label></div>
   <div class="row" style="gap:24px;margin-top:6px;flex-wrap:wrap"><label class="row" style="font-size:15px;gap:8px;min-height:44px"><input type="checkbox" id="spSc" ${W0.sc==='Yes'?'checked':''}> Sand screen installed</label><label class="row" style="font-size:15px;gap:8px;min-height:44px"><input type="checkbox" id="spDs" checked> Desander in service</label></div>
   <div class="outs" id="spOut"></div>
   <div id="spInfo" class="key" style="margin-top:8px"></div>
   <p class="note">Click the numbers for what happens at each item. Pressures and rates come from ${W0.name}'s nodal model: opening the choke or depleting the reservoir raises drawdown or lowers the CDP until sand starts. The separator is assumed to run at ${n0(M.psep)} psi. Grain counts, cavity size and sand amounts are illustrative, not a prediction. Schematic, not to scale.</p>`;
   const info=i=>{$('spInfo').innerHTML=`<b>${i+1}. ${HS[i][2]}</b> — ${HS[i][3]}`};info(0);
+  const mInfo=k=>{$('spInfo').innerHTML=`<b>${MS[k][0]}. ${MS[k][5]}</b> — ${MS[k][6]}`};el.querySelectorAll('.msk').forEach(g=>{g.onclick=()=>mInfo(+g.dataset.k);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();mInfo(+g.dataset.k)}}});
   el.querySelectorAll('.hs').forEach(g=>{g.onclick=()=>info(+g.dataset.i);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();info(+g.dataset.i)}}});
   /* ---------- particles ---------- */
   const N=110,R=rng(7),G=$('spPts'),P=[...Array(N)].map(()=>{const c=document.createElementNS(NS,'circle');c.setAttribute('r','3');c.setAttribute('fill','#8a5a2b');c.setAttribute('stroke','#3a2410');c.setAttribute('stroke-width','.6');c.style.display='none';G.appendChild(c);return{c,on:false}});
-  const S={acc:0,bed:0,bin:0,rat:0,cav:0,dump:0,jet:0,ero:0,em:0,t:0,off:0};
+  const S={acc:0,bed:0,bin:0,rat:0,cav:0,dump:0,jet:0,ero:0,em:0,t:0,off:0,rf:0,burst:0,rfDrawn:-1,cavDrawn:-1};
   const sepEnd=()=>{const x=684+R()*150;return[[668,92,4.5],[682,110,3.2],[x*0.5+341+R()*20,122+R()*6,2.2],[x,150-S.bed*14-R()*2,2,1,'sep']]};
   const spiral=(full)=>{const a=[],n=full?64:22;for(let k=0;k<=n;k++){const t=k/64,y=96+t*70,r=y<112?17:Math.max(2,17*(1-(y-112)/54)+1),an=t*4.2*2*Math.PI;a.push([470+r*Math.cos(an),y,6.5,0.45+0.55*(0.5+0.5*Math.sin(an))])}return a};
   const tail=j=>{if(!$('spDs').checked)return[[372,192,12],[372,28,12],[640,28,12],[640,44,12],[665,44,12]].concat(sepEnd());
@@ -1253,14 +1284,38 @@ function wSandPath(el,wi){
   const adv=p=>{let m=p.pts[p.i][2]*(p.i>=1&&p.pts[p.i][2]>=10?M.gf:1);while(m>0&&p.i<p.pts.length-1){const a=p.pts[p.i],b=p.pts[p.i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-3,rem=L-p.f;if(m<rem){p.f+=m;m=0}else{m-=rem;p.i++;p.f=0}}
     if(p.i>=p.pts.length-1){const e=p.pts[p.pts.length-1][4];if(e==='acc')S.acc=Math.min(1,S.acc+0.03);else if(e==='sep')S.bed=Math.min(1,S.bed+0.02);else if(e==='rat')S.rat=Math.min(1,S.rat+0.012);else if(e==='bin')S.bin=Math.min(1,S.bin+0.01);p.on=false;p.c.style.display='none';return}
     const a=p.pts[p.i],b=p.pts[p.i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-3,f=p.f/L;p.c.setAttribute('cx',(a[0]+(b[0]-a[0])*f).toFixed(1));p.c.setAttribute('cy',(a[1]+(b[1]-a[1])*f).toFixed(1));p.c.setAttribute('opacity',(a[3]??1).toFixed(2))};
+  const ZM=[...Array(22)].map(()=>{const c=document.createElementNS(NS,'circle');c.setAttribute('r','5.2');c.setAttribute('fill','#6b3b1e');c.setAttribute('stroke','#2a1608');c.style.display='none';$('spZm').appendChild(c);return{c,on:false}});
+  const zSpawn=(x,y,stop)=>{const m=ZM.find(q=>!q.on);if(!m)return;m.on=true;m.c.style.display='';m.pts=stop?[[x,y],[ZC[0]+20,ZC[1]+(R()-.5)*16]]:[[x,y],[ZC[0]+6,ZC[1]+(R()-.5)*10],[196,ZC[1]+(R()-.5)*20]];m.i=0;m.f=0};
+  const zAdv=m=>{let v=3.2*Math.max(0.5,Math.min(1.5,M.gf||1));while(v>0&&m.i<m.pts.length-1){const a=m.pts[m.i],b=m.pts[m.i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-3,rem=L-m.f;if(v<rem){m.f+=v;v=0}else{v-=rem;m.i++;m.f=0}}
+    if(m.i>=m.pts.length-1){m.on=false;m.c.style.display='none';return}const a=m.pts[m.i],b=m.pts[m.i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1e-3,f=m.f/L;m.c.setAttribute('cx',(a[0]+(b[0]-a[0])*f).toFixed(1));m.c.setAttribute('cy',(a[1]+(b[1]-a[1])*f).toFixed(1))};
+  const arcPts=()=>{const r=24+S.cav*25,n=Math.max(6,Math.ceil(150/(2*Math.asin(6.4/r)/D2R))+1);return[...Array(n)].map((_,k)=>{const a=(-75+150*k/(n-1))*D2R;return[ZC[0]+r*Math.cos(a),ZC[1]+r*Math.sin(a)]})};
+  const zCav=()=>{const cr=Math.round(S.cav*25);if(cr===S.cavDrawn)return;S.cavDrawn=cr;GR.forEach((g,i)=>{$('spg'+i).style.display=g.d<31+cr?'none':''});$('spArch').innerHTML=arcPts().map(a=>`<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="6.2" fill="#a77a43" stroke="#f2e6c8" stroke-width="1.5"/>`).join('')};
+  const zFailedPt=()=>{const cr=31+Math.round(S.cav*25),f=GR.filter(g=>g.d<S.rf&&g.d>=cr);if(f.length){const g=f[Math.floor(R()*f.length)];return[g.x,g.y]}const a=arcPts();return a[Math.floor(R()*a.length)]};
+  const mix=(a,b,t)=>'#'+[0,2,4].map(i=>Math.round(parseInt(a.substr(i+1,2),16)*(1-t)+parseInt(b.substr(i+1,2),16)*t).toString(16).padStart(2,'0')).join('');
+  const zStatic=()=>{const wc=M.wc,sc=$('spSc').checked;$('spPore').setAttribute('fill',mix('#8a6420','#2f6f96',Math.min(1,wc/85)));$('spMen').setAttribute('opacity',Math.max(0,Math.min(1,(85-wc)/60)).toFixed(2));
+    $('spTun').setAttribute('fill',sc?'#8f7b57':'#141210');
+    const rf=Math.round(S.rf);if(rf!==S.rfDrawn){S.rfDrawn=rf;GR.forEach((g,i)=>{const c=$('spg'+i),fl=g.d<rf;c.setAttribute('fill',fl?'#6b3b1e':'#c9a46a');c.setAttribute('stroke',fl?'#2a1608':'#8a6a3c');c.setAttribute('stroke-width','1')})}
+    zCav();const q=M.r.q>0,L=q?7+16*Math.min(1.6,M.gf):0,r0=Math.max(S.rf,32+S.cav*25)+8;
+    $('spDrag').innerHTML=q?[-50,-25,0,25,50].map(a=>{const ca=Math.cos(a*D2R),sa=Math.sin(a*D2R),x1=ZC[0]+(r0+L)*ca,y1=ZC[1]+(r0+L)*sa,x2=ZC[0]+r0*ca,y2=ZC[1]+r0*sa,hx=-ca,hy=-sa,px=-hy,py=hx;
+      return`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${(x2-hx*5).toFixed(1)}" y2="${(y2-hy*5).toFixed(1)}" stroke="#f2c230" stroke-width="2.6"/><path d="M${x2.toFixed(1)} ${y2.toFixed(1)}L${(x2-hx*7+px*4).toFixed(1)} ${(y2-hy*7+py*4).toFixed(1)}L${(x2-hx*7-px*4).toFixed(1)} ${(y2-hy*7-py*4).toFixed(1)}Z" fill="#f2c230"/>`}).join(''):'';
+    const dep=Math.max(0,Math.min(1,(M.w.pi-M.pr)/(M.w.pi*0.7))),t=2+7*dep,ar=(y1,y2)=>{const d=Math.sign(y2-y1);return`<line x1="470" y1="${y1}" x2="470" y2="${y2-d*6}" stroke="#c39bf2" stroke-width="${t.toFixed(1)}"/><path d="M470 ${y2}L${(464-t/2).toFixed(1)} ${y2-d*8}H${(476+t/2).toFixed(1)}Z" fill="#c39bf2"/>`};
+    $('spSig').innerHTML=ar(296,314)+ar(428,410)+`<text x="480" y="322" font-size="12" fill="#e9dcfb">σ′</text>`};
+  const mStat=()=>{const r=M.r,q=r.q>0,sc=$('spSc').checked,dS=M.w.biot*(M.w.pi-M.pr);
+    return[M.cdp<=0?'Yes · below CRP':q?`${M.ratio>1?'Yes':'No'} · DD/CDP ${M.ratio.toFixed(2)}`:'No · well shut in',
+      q?`${M.gf>1.15?'High':M.gf>0.7?'Moderate':'Low'} · DD ${n0(r.dd)} psi`:'None · no flow',
+      `${M.wc}% · ${M.wc<30?'menisci intact':M.wc<70?'weakening':'cohesion lost'}`,
+      dS>1?`σ′ +${n0(dS)} psi`:'At initial pressure',
+      S.burst>0?'Collapsed by surge':M.int>0?(M.det>0.7?'Breaking up':'Partly holding'):S.rf>0?'Holding':'Intact rock',
+      !q?'No flow':sc?'Held by screen':M.gf<0.5?'Weak · rathole fills':(M.int>0||S.burst>0)?'Carried to surface':'Nothing to carry']};
   /* ---------- state from controls ---------- */
-  const calc=()=>{const o=+$('spO').value/100,r=M.at(o);M.o=o;M.r=r;M.gf=Math.max(0.3,Math.min(1.8,r.q/M.qRef));M.ratio=r.q<=0?0:(M.cdp>0?r.dd/M.cdp:Infinity);M.int=r.q<=0?0:M.ratio>1?Math.min(1.4,0.25+(M.ratio-1)*1.6):0;
+  const calc=()=>{const o=+$('spO').value/100,r=M.at(o);M.o=o;M.r=r;M.gf=Math.max(0.3,Math.min(1.8,r.q/M.qRef));M.ratio=r.q<=0?0:(M.cdp>0?r.dd/M.cdp:Infinity);M.int=r.q<=0?0:M.ratio>1?Math.min(1.4,0.25+(M.ratio-1)*1.6):0;M.wc=+$('spWc').value;$('spWcv').textContent=M.wc;M.det=M.cdp<=0?1:Math.min(1,0.25+0.75*M.wc/70+0.8*Math.max(0,M.ratio-1));
+    const rfT=M.cdp<=0?80:M.ratio>1?34+46*Math.min(1,(M.ratio-1)/0.6):0;S.rf=Math.max(S.rf,rfT);zStatic();
     $('spOv').textContent=Math.round(o*100);$('spPrv').textContent=n0(M.pr);$('spChI').setAttribute('width',(4+16*o).toFixed(1));
     const ds=$('spDs').checked,col=(id,open)=>{const g=$(id);if(g)g.querySelector('path').setAttribute('fill',open?'#3f9a62':'#2b2b2b')};col('spV1',ds);col('spV2',ds);col('spV3',!ds);
     el.querySelectorAll('.spF').forEach(f=>f.style.opacity=r.q>0?1:0);if(r.q>0){$('spFd').style.opacity=$('spFo').style.opacity=ds?1:0;$('spFb').style.opacity=ds?0:1}
     const ang=v=>Math.max(-130,Math.min(130,-130+260*v/Math.max(1,M.pr)));const nd=(id,v,cx,cy,L)=>{const a=ang(v)*Math.PI/180;$(id).setAttribute('x2',(cx+L*Math.sin(a)).toFixed(1));$(id).setAttribute('y2',(cy-L*Math.cos(a)).toFixed(1))};
     nd('spG0',r.q>0?r.thp:M.pr-M.w.gf*M.w.tvd,...GC.spG0,8);nd('spG1',r.thp,...GC.spG1,7);nd('spG2',M.psep+10,...GC.spG2,7)};
-  const outs=()=>{const r=M.r,sc=$('spSc').checked,ds=$('spDs').checked,lim=M.oLim==null?'none (below CRP)':M.oLim>=1?'fully open':Math.round(M.oLim*100)+'%',surf=!sc&&M.int>0;
+  const outs=()=>{mStat().forEach((t,k)=>{$('spMs'+k).textContent=t});const r=M.r,sc=$('spSc').checked,ds=$('spDs').checked,lim=M.oLim==null?'none (below CRP)':M.oLim>=1?'fully open':Math.round(M.oLim*100)+'%',surf=!sc&&M.int>0;
     const st=r.q<=0?'Not flowing (needs lift)':M.cdp<=0?'Below CRP: sand prone':M.ratio>1?'Above CDP: sanding':'Below CDP: sand-free';
     $('spOut').innerHTML=[['Wellhead pressure',n0(r.thp)+' psi'],['Liquid rate',n0(r.q)+' bbl/d'],['Bottomhole pressure',n0(r.pwf)+' psi'],['Drawdown / CDP',r.q<=0?'–':M.cdp>0?`${n0(r.dd)} / ${n0(M.cdp)}`:`${n0(r.dd)} / 0`],
      ['Rock',sc&&M.int>0?st.replace('sanding','held by screen'):st],['Critical reservoir pressure',(()=>{const c=E.crp(M.w,M.w.dc);return c==null?'–':n0(c)+' psi'})()],['Sand-free choke limit',lim],['Sand at surface',surf?(M.int>0.8?'Heavy':M.int>0.4?'Moderate':'Light'):'None'],['Choke erosion',S.ero>0.55?'High':S.ero>0.2?'Rising':S.ero>0.02?'Low':'None'],
@@ -1277,20 +1332,23 @@ function wSandPath(el,wi){
     const gl=Math.min(1,S.ero);$('spE1').setAttribute('opacity',gl.toFixed(2));$('spE2').setAttribute('opacity',(gl*0.85).toFixed(2));$('spE3').setAttribute('opacity',($('spDs').checked?gl*0.6:0).toFixed(2));
     $('spV4').querySelector('path').setAttribute('fill',S.dump>0?'#3f9a62':'#2b2b2b');$('spV5').querySelector('path').setAttribute('fill',S.jet>0?'#3f9a62':'#2b2b2b');$('spV6').querySelector('path').setAttribute('fill',S.dump>0?'#2b2b2b':'#3f9a62');
     ['spLCo','spLCw','spPCg'].forEach(id=>$(id).querySelector('path').setAttribute('fill',M.r.q>0?'#3f9a62':'#2b2b2b'))};
-  const reset=()=>{Object.assign(S,{acc:0,bed:0,bin:0,rat:0,cav:0,dump:0,jet:0,ero:0,em:0});P.forEach(p=>{p.on=false;p.c.style.display='none'});drawState();outs()};
+  const reset=()=>{Object.assign(S,{acc:0,bed:0,bin:0,rat:0,cav:0,dump:0,jet:0,ero:0,em:0,rf:0,burst:0,rfDrawn:-1,cavDrawn:-1});P.forEach(p=>{p.on=false;p.c.style.display='none'});ZM.forEach(m=>{m.on=false;m.c.style.display='none'});$('spArch').style.opacity=1;calc();drawState();outs()};
   const q={on:!RM,el,step:()=>{S.t++;const sc=$('spSc').checked;
-    if(M.int>0){S.em+=M.int*0.38*Math.max(0.35,Math.min(1.3,M.gf));while(S.em>=1){S.em--;const py=PF[Math.floor(R()*PF.length)];spawn(route(py,sc?'scr':''));if(!sc)S.cav=Math.min(1,S.cav+0.0035)}}
+    let e=M.int>0?M.int*0.38*(0.35+0.65*M.det)*Math.max(0.35,Math.min(1.3,M.gf)):0;if(S.burst>0){S.burst--;if(M.r.q>0)e+=(M.int>0||S.rf>0||M.ratio>0.75)?0.45:0.05;if(S.burst===0){$('spArch').style.opacity=1;zStatic()}}
+    S.em+=e;while(S.em>=1){S.em--;const py=PF[Math.floor(R()*PF.length)];spawn(route(py,sc?'scr':''));if(!sc)S.cav=Math.min(1,S.cav+0.0035);const fp=zFailedPt();zSpawn(fp[0],fp[1],sc)}
+    ZM.forEach(m=>{if(m.on)zAdv(m)});if(S.t%12===0)zCav();el.querySelectorAll('.spSl').forEach(f=>f.style.strokeDashoffset=(S.off*0.7).toFixed(1));
     if(S.acc>=1&&!S.dump)S.dump=48;if(S.dump>0){S.dump--;S.acc=Math.max(0,S.acc-1/40);if(S.dump%2===0)spawn([[488,210,3],[520,210,3],[520,198,3],[552,198,3],[552,206,2],[548+R()*18,226-S.bin*14,2,1,'bin']])}
     if(S.jet>0){S.jet--;S.bed=Math.max(0,S.bed-1/40);if(S.jet%2===0)spawn([[690+R()*140,150,2],[720,152,2.5],[720,204,3],[742,204,3,0.3]])}
     const target=!sc?M.int*M.gf*M.gf*0.8:0;S.ero+=(target-S.ero)*0.05;
     P.forEach(p=>{if(p.on)adv(p)});
-    S.off-=2.4*(M.r.q>0?M.gf:0);el.querySelectorAll('.spF').forEach(f=>f.style.strokeDashoffset=S.off.toFixed(1));
+    S.off-=2.4*(M.r.q>0?M.gf:0);$('spStl').style.opacity=M.r.q>0?1:0;el.querySelectorAll('.spF').forEach(f=>f.style.strokeDashoffset=S.off.toFixed(1));
     drawState();if(S.t%6===0)outs()}};
   EQS.push(q);
   $('spP').onclick=()=>{q.on=!q.on;$('spP').textContent=q.on?'Pause':'Play';kick()};
   $('spO').oninput=()=>{calc();outs();drawState()};$('spPr').oninput=()=>{model(W0,+$('spPr').value);calc();outs();drawState()};
-  $('spFS').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else el.requestFullscreen?.()};document.addEventListener('fullscreenchange',()=>{if($('spFS'))$('spFS').textContent=document.fullscreenElement===el?'Exit full screen':'Full screen'});$('spSc').onchange=()=>{drawState();outs()};$('spDs').onchange=()=>{reroute();calc();outs()};
-  $('spJet').onclick=()=>{if(S.bed>0)S.jet=48;if(!q.on){q.on=true;$('spP').textContent='Pause';kick()}};$('spRst').onclick=reset;$('spW').onchange=()=>{q.on=false;const k=EQS.indexOf(q);if(k>=0)EQS.splice(k,1);wSandPath(el,+$('spW').value);kick()};
+  $('spFS').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else el.requestFullscreen?.()};document.addEventListener('fullscreenchange',()=>{if($('spFS'))$('spFS').textContent=document.fullscreenElement===el?'Exit full screen':'Full screen'});$('spSc').onchange=()=>{zStatic();drawState();outs()};$('spDs').onchange=()=>{reroute();calc();outs()};
+  $('spJet').onclick=()=>{if(S.bed>0)S.jet=48;if(!q.on){q.on=true;$('spP').textContent='Pause';kick()}};$('spRst').onclick=reset;$('spWc').oninput=()=>{calc();outs();drawState()};
+  $('spSurge').onclick=()=>{if(M.r.q<=0)return;S.burst=50;$('spArch').style.opacity=0;arcPts().forEach(a=>zSpawn(a[0],a[1],$('spSc').checked));zStatic();mInfo(4);if(!q.on){q.on=true;$('spP').textContent='Pause';kick()}};$('spW').onchange=()=>{q.on=false;const k=EQS.indexOf(q);if(k>=0)EQS.splice(k,1);wSandPath(el,+$('spW').value);kick()};
   calc();drawState();outs();
   if(RM){for(let k=0;k<160;k++)q.step()}}
 /* ---- Chapter 2: three stages ---- */
