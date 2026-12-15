@@ -46,7 +46,7 @@ header p{margin:8px 0 0;color:#c9c2b8;max-width:66ch}
     <div class="wsel"><label for="well">Well</label><select id="well"></select><span id="pill" class="pill">–</span></div>
   </div>
   <nav class="tabs" id="tabs" aria-label="Sections">
-    <a href="#dashboard">Dashboard</a><a href="#learn">Learn</a><a href="#inputs">Well inputs</a><a href="#cdplog">CDP log</a><a href="#envelope">CDP envelope</a><a href="#wellpath">Well path</a><a href="#nodal">Nodal</a><a href="#monitoring">Monitoring</a><a href="#prediction">Prediction</a><a href="#validation">Validation &amp; sources</a><a href="#report">Report</a>
+    <a href="#learn">Learn</a><a href="#dashboard">Dashboard</a><a href="#inputs">Well inputs</a><a href="#cdplog">CDP log</a><a href="#envelope">CDP envelope</a><a href="#wellpath">Well path</a><a href="#nodal">Nodal</a><a href="#monitoring">Monitoring</a><a href="#prediction">Prediction</a><a href="#validation">Validation &amp; sources</a><a href="#report">Report</a>
   </nav>
 </header>
 
@@ -743,7 +743,7 @@ function plot(svg,o){
   svg.onpointerleave=()=>{tip.style.display='none';xh.style.display='none'}}
 
 /* ---------- Tabs ---------- */
-const TABS=['dashboard','learn','inputs','cdplog','envelope','wellpath','nodal','monitoring','prediction','validation','report'];
+const TABS=['learn','dashboard','inputs','cdplog','envelope','wellpath','nodal','monitoring','prediction','validation','report'];
 const tab=()=>{const h=location.hash.slice(1);return TABS.includes(h)?h:'dashboard'};
 function wellSel(){$('well').innerHTML=W.map((w,i)=>`<option value="${i}"${i===sel?' selected':''}>${esc(w.name||'Well '+(i+1))}</option>`).join('');
   const S=E.state(cur());$('pill').textContent=S.st;$('pill').style.background=S.col}
